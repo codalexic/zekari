@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { PORTS } from "@probo/shared";
 import { catalogRoutes } from "./routes/catalog.js";
 import { checkoutRoutes } from "./routes/checkout.js";
+import { mcpRoutes } from "./routes/mcp.js";
 
 const app = express();
 app.use(express.json());
@@ -17,6 +18,7 @@ app.get("/health", (_req, res) => {
 });
 app.use("/ucp", catalogRoutes);
 app.use("/ucp", checkoutRoutes);
+app.use(mcpRoutes);
 
 app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   res.status(err instanceof ZodError ? 400 : err.status ?? 500).json({ error: err.message });

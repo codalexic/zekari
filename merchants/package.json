@@ -14,6 +14,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@probo/shared": "workspace:*",
     "bs58": "^6.0.0",
     "express": "^5.3.0",
