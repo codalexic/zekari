@@ -8,7 +8,6 @@ export const Tetri = z.number().int().nonnegative();
 // a category's bit on-chain is its index here, so don't reorder
 export const CATEGORIES = ["electronics", "home", "groceries", "clothing", "books"] as const;
 export const Category = z.enum(CATEGORIES);
-export type Category = z.infer<typeof Category>;
 
 export const SHOPS = ["techhub", "saxli"] as const;
 export const Shop = z.enum(SHOPS);
@@ -29,3 +28,34 @@ export const Product = z.object({
   tags: z.array(z.string()), // english keywords, so "laptop" finds "ლეპტოპი"
 });
 export type Product = z.infer<typeof Product>;
+
+export const CartItem = z.object({
+  sku: z.string(),
+  qty: z.number().int().positive(),
+  unit_price: Tetri,
+  category: Category,
+});
+
+// signed by the merchant: ed25519 over the cart_hash bytes, base58
+export const CartMandate = z.object({
+  type: z.literal("CartMandate"),
+  order_id: z.string(),
+  shop: Shop,
+  merchant: z.string(),
+  items: z.array(CartItem),
+  total: Tetri,
+  category: Category,
+  rail: Rail,
+  expires_at: z.string(),
+  cart_hash: z.string(),
+  merchant_signature: z.string(),
+});
+export type CartMandate = z.infer<typeof CartMandate>;
+
+// sorted keys, so every service hashes the same bytes
+export const canonicalJson = (v: unknown): string =>
+  JSON.stringify(v, (_k, val) =>
+    val && typeof val === "object" && !Array.isArray(val)
+      ? Object.fromEntries(Object.entries(val).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : val,
+  );
