@@ -6,7 +6,8 @@ import { SHOPS } from "@probo/shared";
 import { getProduct, search } from "../store.js";
 import { checkout } from "../orders.js";
 
-const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data) }] });
+const reply = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data) }] });
+const fail = (error: string) => ({ ...reply({ error }), isError: true });
 
 function buildServer() {
   const server = new McpServer({ name: "probo-merchants", version: "0.1.0" });
@@ -18,13 +19,16 @@ function buildServer() {
         description: `Search the ${shop} catalog. Prices are in tetri (1 GEL = 100).`,
         inputSchema: { query: z.string(), max_price: z.number().int().optional() },
       },
-      async ({ query, max_price }) => json(search(shop, query, max_price)),
+      async ({ query, max_price }) => reply(search(shop, query, max_price)),
     );
 
     server.registerTool(
       `${shop}_get_product`,
       { description: `Get one ${shop} product by id.`, inputSchema: { id: z.string() } },
-      async ({ id }) => json(getProduct(shop, id) ?? { error: "product not found" }),
+      async ({ id }) => {
+        const product = getProduct(shop, id);
+        return product ? reply(product) : fail("product not found");
+      },
     );
 
     server.registerTool(
@@ -35,9 +39,9 @@ function buildServer() {
       },
       async ({ items }) => {
         try {
-          return json(checkout(shop, items));
+          return reply(checkout(shop, items));
         } catch (err) {
-          return { ...json({ error: (err as Error).message }), isError: true };
+          return fail((err as Error).message);
         }
       },
     );

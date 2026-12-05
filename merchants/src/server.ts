@@ -7,9 +7,13 @@ import { mcpRoutes } from "./routes/mcp.js";
 
 const app = express();
 app.use(express.json());
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
   res.setHeader("access-control-allow-origin", "*");
   res.setHeader("access-control-allow-headers", "content-type");
+  if (req.method === "OPTIONS") {
+    res.sendStatus(204);
+    return;
+  }
   next();
 });
 
@@ -24,5 +28,5 @@ app.use((err: Error & { status?: number }, _req: express.Request, res: express.R
   res.status(err instanceof ZodError ? 400 : err.status ?? 500).json({ error: err.message });
 });
 
-const port = Number(process.env.PORT ?? PORTS.merchants);
+const port = Number(process.env.PORT || PORTS.merchants);
 app.listen(port, () => console.log(`merchants on :${port}`));

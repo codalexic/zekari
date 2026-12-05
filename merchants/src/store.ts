@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Product, Rail, Shop } from "@probo/shared";
 
-type Catalog = { name: string; rail: Rail; products: Product[] };
+type Catalog = { rail: Rail; products: Product[] };
 
 function load(shop: Shop): Catalog {
   const file = JSON.parse(readFileSync(new URL(`../catalogs/${shop}.json`, import.meta.url), "utf8"));

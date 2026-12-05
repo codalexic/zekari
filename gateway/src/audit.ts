@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { canonicalJson, type AuditEntry } from "@probo/shared";
 
-const db = new DatabaseSync(process.env.AUDIT_DB ?? "audit.sqlite");
+const db = new DatabaseSync(process.env.AUDIT_DB || "audit.sqlite");
 db.exec(`CREATE TABLE IF NOT EXISTS audit (seq INTEGER PRIMARY KEY, entry TEXT NOT NULL)`);
 
 const GENESIS = "0".repeat(64);
@@ -29,18 +29,18 @@ function head(): AuditEntry | undefined {
   return row && JSON.parse(row.entry as string);
 }
 
-export function hashOf(e: Omit<AuditEntry, "hash">) {
+function hashOf(e: Omit<AuditEntry, "hash">) {
   return sha256(e.prev_hash + canonicalJson(e));
 }
 
-export function audit({ input, ...e }: NewEntry): AuditEntry {
+export function audit({ input, order_id, reason, ...e }: NewEntry): AuditEntry {
   const last = head();
   const body = {
     seq: (last?.seq ?? 0) + 1,
     ts: new Date().toISOString(),
-    order_id: null,
-    reason: null,
     ...e,
+    order_id: order_id ?? null,
+    reason: reason ?? null,
     input_hash: sha256(canonicalJson(input ?? null)),
     prev_hash: last?.hash ?? GENESIS,
   };

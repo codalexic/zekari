@@ -8,8 +8,11 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@probo/shared": "workspace:*",
+    "bs58": "^6.0.0",
     "express": "^5.3.0",
+    "tweetnacl": "^1.0.3",
     "zod": "^3.25.76"
   },
   "devDependencies": {

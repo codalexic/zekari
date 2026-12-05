@@ -60,16 +60,32 @@ export const canonicalJson = (v: unknown): string =>
       : val,
   );
 
-export const AuditEntry = z.object({
-  seq: z.number().int(),
-  ts: z.string(),
-  actor: z.enum(["agent", "gateway", "merchant", "human", "arbiter"]),
-  action: z.string(),
-  order_id: z.string().nullable(),
-  decision: z.enum(["allow", "block", "approval", "info"]),
-  reason: z.string().nullable(),
-  input_hash: z.string(),
-  prev_hash: z.string(),
-  hash: z.string(), // sha256(prev_hash + canonical json of everything above)
-});
-export type AuditEntry = z.infer<typeof AuditEntry>;
+export type AuditEntry = {
+  seq: number;
+  ts: string;
+  actor: "agent" | "gateway" | "merchant" | "human" | "arbiter";
+  action: string;
+  order_id: string | null;
+  decision: "allow" | "block" | "approval" | "info";
+  reason: string | null;
+  input_hash: string;
+  prev_hash: string;
+  hash: string; // sha256(prev_hash + canonical json of everything above)
+};
+
+export type BlockCode =
+  | "MERCHANT_NOT_ALLOWED"
+  | "CATEGORY_NOT_ALLOWED"
+  | "OVER_LIMIT"
+  | "NEEDS_APPROVAL"
+  | "APPROVAL_REJECTED"
+  | "INJECTION_DETECTED"
+  | "PRICE_MISMATCH"
+  | "PAYMENT_DECLINED"
+  | "MANDATE_EXPIRED"
+  | "MANDATE_REVOKED"
+  | "TIMEOUT"
+  | "INTERNAL_ERROR";
+
+// what every gateway tool returns to the agent
+export type ToolResult<T = unknown> = { ok: true; data: T } | { ok: false; blocked: { code: BlockCode; reason: string } };

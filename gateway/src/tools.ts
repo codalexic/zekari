@@ -1,0 +1,40 @@
+import type { BlockCode, Shop, ToolResult } from "@probo/shared";
+import { audit } from "./audit.js";
+import * as merchants from "./merchants.js";
+import { checkCart } from "./cart.js";
+
+const allow = <T>(action: string, input: unknown, data: T, order_id?: string): ToolResult<T> => {
+  audit({ actor: "agent", action, decision: "allow", input, order_id });
+  return { ok: true, data };
+};
+
+const deny = (action: string, input: unknown, code: BlockCode, reason: string, order_id?: string): ToolResult<never> => {
+  audit({ actor: "gateway", action, decision: "block", reason: code, input, order_id });
+  return { ok: false, blocked: { code, reason } };
+};
+
+// merchant down or slow: tell the agent instead of throwing
+async function guard<T>(action: string, input: unknown, fn: () => Promise<ToolResult<T>>): Promise<ToolResult<T>> {
+  try {
+    return await fn();
+  } catch (err) {
+    const timeout = (err as Error).name === "TimeoutError";
+    return deny(action, input, timeout ? "TIMEOUT" : "INTERNAL_ERROR", (err as Error).message);
+  }
+}
+
+export const searchProducts = (input: { query: string; max_price?: number }) =>
+  guard("search_products", input, async () =>
+    allow("search_products", input, await merchants.searchAll(input.query, input.max_price)),
+  );
+
+export const getProduct = (input: { shop: Shop; id: string }) =>
+  guard("get_product", input, async () => allow("get_product", input, await merchants.getProduct(input.shop, input.id)));
+
+export const checkout = (input: { shop: Shop; items: { sku: string; qty: number }[] }) =>
+  guard("checkout", input, async () => {
+    const cart = await merchants.checkout(input.shop, input.items);
+    const problem = await checkCart(cart, input.shop);
+    if (problem) return deny("checkout", input, "PRICE_MISMATCH", problem, cart.order_id);
+    return allow("checkout", input, cart, cart.order_id);
+  });
