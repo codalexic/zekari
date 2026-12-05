@@ -59,3 +59,17 @@ export const canonicalJson = (v: unknown): string =>
       ? Object.fromEntries(Object.entries(val).sort(([a], [b]) => (a < b ? -1 : 1)))
       : val,
   );
+
+export const AuditEntry = z.object({
+  seq: z.number().int(),
+  ts: z.string(),
+  actor: z.enum(["agent", "gateway", "merchant", "human", "arbiter"]),
+  action: z.string(),
+  order_id: z.string().nullable(),
+  decision: z.enum(["allow", "block", "approval", "info"]),
+  reason: z.string().nullable(),
+  input_hash: z.string(),
+  prev_hash: z.string(),
+  hash: z.string(), // sha256(prev_hash + canonical json of everything above)
+});
+export type AuditEntry = z.infer<typeof AuditEntry>;

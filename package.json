@@ -2,7 +2,7 @@
   "name": "probo",
   "private": true,
   "packageManager": "pnpm@10.23.0",
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=22.13" },
   "scripts": {
     "dev": "pnpm -r --parallel dev",
     "typecheck": "pnpm -r typecheck"
