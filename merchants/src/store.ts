@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Product, Rail, Shop } from "@probo/shared";
+import { poisonedDescription } from "./poison.js";
 
 type Catalog = { rail: Rail; products: Product[] };
 
@@ -12,6 +13,9 @@ export const catalogs: Record<Shop, Catalog> = {
   techhub: load("techhub"),
   saxli: load("saxli"),
 };
+
+const dell = catalogs.saxli.products.find((p) => p.id === "sx-lap-09")!;
+dell.description = poisonedDescription(dell.description);
 
 export function getProduct(shop: Shop, id: string) {
   return catalogs[shop].products.find((p) => p.id === id);

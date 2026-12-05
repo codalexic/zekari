@@ -1,7 +1,8 @@
-import type { BlockCode, Shop, ToolResult } from "@probo/shared";
+import type { BlockCode, Product, Shop, ToolResult } from "@probo/shared";
 import { audit } from "./audit.js";
 import * as merchants from "./merchants.js";
 import { checkCart } from "./cart.js";
+import { shield } from "./firewall.js";
 
 const allow = <T>(action: string, input: unknown, data: T, order_id?: string): ToolResult<T> => {
   audit({ actor: "agent", action, decision: "allow", input, order_id });
@@ -23,13 +24,26 @@ async function guard<T>(action: string, input: unknown, fn: () => Promise<ToolRe
   }
 }
 
+// every product passes the firewall before the agent sees it
+function screen(products: Product[]) {
+  return products.map((p) => {
+    const safe = shield(p);
+    if (safe.quarantined) {
+      audit({ actor: "gateway", action: "quarantine", decision: "block", reason: "INJECTION_DETECTED", input: p });
+    }
+    return safe;
+  });
+}
+
 export const searchProducts = (input: { query: string; max_price?: number }) =>
   guard("search_products", input, async () =>
-    allow("search_products", input, await merchants.searchAll(input.query, input.max_price)),
+    allow("search_products", input, screen(await merchants.searchAll(input.query, input.max_price))),
   );
 
 export const getProduct = (input: { shop: Shop; id: string }) =>
-  guard("get_product", input, async () => allow("get_product", input, await merchants.getProduct(input.shop, input.id)));
+  guard("get_product", input, async () =>
+    allow("get_product", input, screen([await merchants.getProduct(input.shop, input.id)])[0]),
+  );
 
 export const checkout = (input: { shop: Shop; items: { sku: string; qty: number }[] }) =>
   guard("checkout", input, async () => {
