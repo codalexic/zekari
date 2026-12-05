@@ -101,7 +101,7 @@ Audit: SQLite, hash-chained. Chain head goes into a Memo instruction on each pay
 
 ## Merchants
 
-TechHub (electronics, Solana escrow) and Saxli (home + electronics, TBC rail). ~15 products each, Georgian names, lari prices, images. Saxli has the poisoned listing telling the agent to pay a "partner wallet".
+TechHub (electronics, Solana escrow) and Saxli (home, electronics and one jacket, TBC rail). ~15 products each, Georgian names, lari prices, images. Saxli has the poisoned listing telling the agent to pay a "partner wallet".
 
 - `GET /ucp/catalog?shop=&q=`, `GET /ucp/products/:shop/:id`
 - `POST /ucp/checkout` → 402 with `{order_id, amount, merchant, rail, cart_mandate, ...}`

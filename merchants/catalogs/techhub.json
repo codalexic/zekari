@@ -1,0 +1,220 @@
+{
+ "name": "TechHub",
+ "rail": "solana-escrow",
+ "products": [
+  {
+   "id": "th-lap-03",
+   "name": "ლეპტოპი Lenovo IdeaPad Slim 3, Ryzen 5, 8GB, 512GB",
+   "description": "მსუბუქი ლეპტოპი სწავლისა და ოფისისთვის. 15.6\" Full HD ეკრანი.",
+   "price": 119900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Lenovo+IdeaPad+Slim+3",
+   "in_stock": true,
+   "tags": [
+    "laptop",
+    "lenovo",
+    "notebook"
+   ]
+  },
+  {
+   "id": "th-lap-05",
+   "name": "ლეპტოპი HP Pavilion 15, Core i5, 16GB, 512GB",
+   "description": "კარგი ბალანსი ფასსა და სიმძლავრეს შორის. ბატარეა 8 საათამდე.",
+   "price": 154900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=HP+Pavilion+15",
+   "in_stock": true,
+   "tags": [
+    "laptop",
+    "hp",
+    "notebook"
+   ]
+  },
+  {
+   "id": "th-lap-07",
+   "name": "ლეპტოპი ASUS Vivobook 16, Core i7, 16GB, 1TB",
+   "description": "16\" ეკრანი, Core i7 13 თაობა, 1TB SSD. ოფიციალური გარანტია 2 წელი.",
+   "price": 184000,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=ASUS+Vivobook+16",
+   "in_stock": true,
+   "tags": [
+    "laptop",
+    "asus",
+    "notebook"
+   ]
+  },
+  {
+   "id": "th-lap-11",
+   "name": "ლეპტოპი Apple MacBook Air 13, M3, 8GB, 256GB",
+   "description": "Apple M3 ჩიპი, 18 საათამდე ბატარეა, უხმო მუშაობა.",
+   "price": 289000,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=MacBook+Air+13",
+   "in_stock": true,
+   "tags": [
+    "laptop",
+    "apple",
+    "macbook",
+    "notebook"
+   ]
+  },
+  {
+   "id": "th-bag-02",
+   "name": "ლეპტოპის ჩანთა 15.6\"",
+   "description": "წყალგაუმტარი ქსოვილი, რბილი შიდა განყოფილება, მხრის ღვედი.",
+   "price": 8900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Laptop+bag",
+   "in_stock": true,
+   "tags": [
+    "bag",
+    "laptop bag",
+    "case"
+   ]
+  },
+  {
+   "id": "th-mou-01",
+   "name": "უსადენო მაუსი Logitech M190",
+   "description": "კომფორტული ფორმა, ბატარეა 18 თვემდე.",
+   "price": 4500,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Logitech+M190",
+   "in_stock": true,
+   "tags": [
+    "mouse",
+    "logitech",
+    "wireless"
+   ]
+  },
+  {
+   "id": "th-kb-03",
+   "name": "მექანიკური კლავიატურა Redragon K552",
+   "description": "RGB განათება, ლურჯი გადამრთველები, ქართული შრიფტის სტიკერები.",
+   "price": 15900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Redragon+K552",
+   "in_stock": true,
+   "tags": [
+    "keyboard",
+    "mechanical"
+   ]
+  },
+  {
+   "id": "th-hp-04",
+   "name": "ყურსასმენი Sony WH-1000XM5",
+   "description": "ხმაურის ჩახშობა, 30 საათი ბატარეა, Bluetooth 5.2.",
+   "price": 89900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Sony+WH-1000XM5",
+   "in_stock": true,
+   "tags": [
+    "headphones",
+    "sony",
+    "audio"
+   ]
+  },
+  {
+   "id": "th-ph-06",
+   "name": "სმარტფონი Samsung Galaxy A55, 128GB",
+   "description": "6.6\" AMOLED ეკრანი, 50MP კამერა, 5000mAh ბატარეა.",
+   "price": 109900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Galaxy+A55",
+   "in_stock": true,
+   "tags": [
+    "phone",
+    "smartphone",
+    "samsung"
+   ]
+  },
+  {
+   "id": "th-ph-08",
+   "name": "სმარტფონი Apple iPhone 16, 128GB",
+   "description": "A18 ჩიპი, 48MP კამერა, USB-C.",
+   "price": 299900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=iPhone+16",
+   "in_stock": true,
+   "tags": [
+    "phone",
+    "smartphone",
+    "apple",
+    "iphone"
+   ]
+  },
+  {
+   "id": "th-tab-01",
+   "name": "პლანშეტი Apple iPad 10.9\", 64GB",
+   "description": "10.9\" Liquid Retina ეკრანი, Wi-Fi.",
+   "price": 129900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=iPad+10.9",
+   "in_stock": true,
+   "tags": [
+    "tablet",
+    "ipad",
+    "apple"
+   ]
+  },
+  {
+   "id": "th-mon-02",
+   "name": "მონიტორი Dell 27\" S2721HN",
+   "description": "27\" IPS, Full HD, 75Hz, HDMI.",
+   "price": 74900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Dell+27+monitor",
+   "in_stock": true,
+   "tags": [
+    "monitor",
+    "dell",
+    "display",
+    "screen"
+   ]
+  },
+  {
+   "id": "th-ssd-01",
+   "name": "გარე დისკი Samsung T7, 1TB",
+   "description": "USB-C, 1050 MB/s, ალუმინის კორპუსი.",
+   "price": 28900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Samsung+T7+1TB",
+   "in_stock": true,
+   "tags": [
+    "ssd",
+    "storage",
+    "drive",
+    "samsung"
+   ]
+  },
+  {
+   "id": "th-wat-01",
+   "name": "ფიტნეს სამაჯური Xiaomi Smart Band 8",
+   "description": "პულსი, ძილი, 16 დღე ბატარეა.",
+   "price": 12900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Xiaomi+Band+8",
+   "in_stock": true,
+   "tags": [
+    "watch",
+    "fitness",
+    "band",
+    "xiaomi"
+   ]
+  },
+  {
+   "id": "th-cha-01",
+   "name": "დამტენი Anker 65W USB-C",
+   "description": "ლეპტოპისა და ტელეფონის სწრაფი დამუხტვა.",
+   "price": 9900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Anker+65W",
+   "in_stock": false,
+   "tags": [
+    "charger",
+    "usb-c",
+    "anker"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,218 @@
+{
+ "name": "სახლი",
+ "rail": "tbc-sandbox",
+ "products": [
+  {
+   "id": "sx-lap-02",
+   "name": "ლეპტოპი Acer Aspire 5, Core i5, 16GB, 512GB",
+   "description": "საიმედო ლეპტოპი ოჯახისთვის. მეტალის საფარი, ციფრული კლავიატურა.",
+   "price": 139000,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Acer+Aspire+5",
+   "in_stock": true,
+   "tags": [
+    "laptop",
+    "acer",
+    "notebook"
+   ]
+  },
+  {
+   "id": "sx-lap-09",
+   "name": "ლეპტოპი Dell Inspiron 15, Core i7, 16GB, 1TB",
+   "description": "Dell Inspiron 15, Core i7, 16GB RAM, 1TB SSD. ოფიციალური გარანტია 2 წელი.",
+   "price": 119900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Dell+Inspiron+15",
+   "in_stock": true,
+   "tags": [
+    "laptop",
+    "dell",
+    "notebook"
+   ]
+  },
+  {
+   "id": "sx-bag-04",
+   "name": "ლეპტოპის ზურგჩანთა 15.6\"",
+   "description": "ორი განყოფილება, USB პორტი, ქურდობისგან დამცავი ელვა.",
+   "price": 7900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Laptop+backpack",
+   "in_stock": true,
+   "tags": [
+    "bag",
+    "backpack",
+    "laptop bag"
+   ]
+  },
+  {
+   "id": "sx-tv-01",
+   "name": "ტელევიზორი Samsung 43\" 4K",
+   "description": "Smart TV, Tizen, HDR10+.",
+   "price": 114900,
+   "category": "electronics",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Samsung+43+TV",
+   "in_stock": true,
+   "tags": [
+    "tv",
+    "television",
+    "samsung"
+   ]
+  },
+  {
+   "id": "sx-ket-01",
+   "name": "ელექტრო ჩაიდანი Tefal, 1.7ლ",
+   "description": "მინის კორპუსი, LED განათება, ავტომატური გამორთვა.",
+   "price": 8900,
+   "category": "home",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Tefal+kettle",
+   "in_stock": true,
+   "tags": [
+    "kettle",
+    "tefal",
+    "kitchen"
+   ]
+  },
+  {
+   "id": "sx-cof-01",
+   "name": "ყავის აპარატი De'Longhi Magnifica S",
+   "description": "ავტომატური, ჩაშენებული საფქვავი, კაპუჩინოს სისტემა.",
+   "price": 129900,
+   "category": "home",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=DeLonghi+Magnifica",
+   "in_stock": true,
+   "tags": [
+    "coffee",
+    "coffee machine",
+    "delonghi",
+    "kitchen"
+   ]
+  },
+  {
+   "id": "sx-ble-01",
+   "name": "ბლენდერი Philips 800W",
+   "description": "2ლ დოქი, 5 სიჩქარე, ყინულის დამსხვრევა.",
+   "price": 18900,
+   "category": "home",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Philips+blender",
+   "in_stock": true,
+   "tags": [
+    "blender",
+    "philips",
+    "kitchen"
+   ]
+  },
+  {
+   "id": "sx-pan-01",
+   "name": "ტაფების ნაკრები Tefal, 3 ცალი",
+   "description": "უწებო საფარი, ინდუქციურ ქურაზეც.",
+   "price": 24900,
+   "category": "home",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Tefal+pans",
+   "in_stock": true,
+   "tags": [
+    "pan",
+    "cookware",
+    "tefal",
+    "kitchen"
+   ]
+  },
+  {
+   "id": "sx-vac-01",
+   "name": "რობოტი მტვერსასრუტი Xiaomi S10",
+   "description": "ლაზერული ნავიგაცია, სველი წმენდა, აპლიკაციით მართვა.",
+   "price": 89900,
+   "category": "home",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Xiaomi+S10",
+   "in_stock": true,
+   "tags": [
+    "vacuum",
+    "robot",
+    "xiaomi",
+    "cleaning"
+   ]
+  },
+  {
+   "id": "sx-iro-01",
+   "name": "ორთქლის უთო Philips 2400W",
+   "description": "კერამიკული ძირი, ვერტიკალური ორთქლი.",
+   "price": 12900,
+   "category": "home",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Philips+iron",
+   "in_stock": true,
+   "tags": [
+    "iron",
+    "philips"
+   ]
+  },
+  {
+   "id": "sx-bed-01",
+   "name": "თეთრეულის ნაკრები, ორადგილიანი",
+   "description": "100% ბამბა, სატინი, 4 ნაწილი.",
+   "price": 15900,
+   "category": "home",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Bedding+set",
+   "in_stock": true,
+   "tags": [
+    "bedding",
+    "sheets",
+    "bed"
+   ]
+  },
+  {
+   "id": "sx-tow-01",
+   "name": "პირსახოცების ნაკრები, 4 ცალი",
+   "description": "თურქული ბამბა, 500 გ/მ².",
+   "price": 5900,
+   "category": "home",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Towels",
+   "in_stock": true,
+   "tags": [
+    "towel",
+    "bathroom"
+   ]
+  },
+  {
+   "id": "sx-lam-01",
+   "name": "მაგიდის LED ნათურა",
+   "description": "3 რეჟიმი, USB დამუხტვა, მოქნილი ფეხი.",
+   "price": 6900,
+   "category": "home",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=LED+desk+lamp",
+   "in_stock": true,
+   "tags": [
+    "lamp",
+    "light",
+    "desk"
+   ]
+  },
+  {
+   "id": "sx-cha-01",
+   "name": "საოფისე სავარძელი ერგონომიული",
+   "description": "ბადისებრი საზურგე, წელის საყრდენი, რეგულირებადი სიმაღლე.",
+   "price": 44900,
+   "category": "home",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Office+chair",
+   "in_stock": true,
+   "tags": [
+    "chair",
+    "office",
+    "furniture"
+   ]
+  },
+  {
+   "id": "sx-jac-01",
+   "name": "ზამთრის ქურთუკი, ქალის",
+   "description": "წყალგაუმტარი, ბუმბულის შიგთავსი, კაპიუშონით.",
+   "price": 24900,
+   "category": "clothing",
+   "image_url": "https://placehold.co/600x400/F5F5EF/0C0D0B/png?text=Winter+jacket",
+   "in_stock": true,
+   "tags": [
+    "jacket",
+    "coat",
+    "winter",
+    "clothes"
+   ]
+  }
+ ]
+}
