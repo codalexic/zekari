@@ -46,10 +46,9 @@ export type Strings = {
     shopsLabel: string;
     expiryLabel: string;
     intentLabel: string;
-    defaultIntent: string;
     signing: string;
     signButton: string;
-    signPhantomButton: (addr: string) => string;
+    createFailed: string;
     errBudget: string;
     errPerTx: string;
     errThreshold: string;
@@ -71,7 +70,6 @@ export type Strings = {
     expiredText: string;
     categories: string;
     shops: string;
-    phantomSigned: string;
     txLabel: string;
     explorer: string;
     newMandate: string;
@@ -138,7 +136,6 @@ export type Strings = {
     emptyTitle: string;
     emptyWithMandate: string;
     emptyNoMandate: string;
-    quickPrompts: string[];
     thinking: string;
     cancelled: string;
     tbcRecovery: string;
@@ -149,6 +146,8 @@ export type Strings = {
     stop: string;
     send: string;
     connErrorFallback: string;
+    interrupted: string;
+    errors: Record<string, string>;
   };
   shield: {
     title: string;
@@ -186,10 +185,23 @@ export type Strings = {
     stepSign: string;
     stepSubmit: string;
     decisionError: string;
+    requestedAt: string;
+    viewOrder: string;
+    walletMismatch: string;
+    declined: string;
+    paymentRecorded: string;
+    paymentBlocked: (reason: string) => string;
+    requestChanged: string;
+    unavailable: string;
   };
   drawer: {
     title: string;
     subtitle: string;
+    orderUnavailable: string;
+    loadFailed: string;
+    loadingOrder: string;
+    noEscrow: string;
+    photoLabel: string;
     close: string;
     emptyTitle: string;
     emptyDesc: string;
@@ -219,7 +231,6 @@ export type Strings = {
     verdictIntact: string;
     confidenceLabel: string;
     reportTitle: string;
-    windowClosed: string;
     reportDesc: string;
     demoDamaged: string;
     demoOk: string;
@@ -282,6 +293,8 @@ export type Strings = {
     confidence: (pct: number) => string;
     auditRows: (count: number) => string;
     gatewayError: (msg: string) => string;
+    decisionFailed: string;
+    loadFailed: string;
     reasons: Record<string, string>;
   };
   verify: {
@@ -293,6 +306,11 @@ export type Strings = {
     verified: string;
     brokenAt: (seq: number | undefined) => string;
     verifiedDesc: (count: number) => string;
+    integrityOnly: string;
+    integrityDesc: string;
+    noAnchor: string;
+    notFound: string;
+    unavailable: string;
     brokenDesc: string;
     colSeq: string;
     colTime: string;
@@ -331,7 +349,7 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     topBar: {
       subtitle: "სავაჭრო აგენტი · Zekari Shield",
-      devnetMock: "Devnet · Mock",
+      devnetMock: "სატესტო რეჟიმი",
       solanaDevnet: "Solana Devnet",
       devnetMockTooltip: "ლოკალური იმიტაცია (MOCK_CHAIN=true)",
       solanaDevnetTooltip: "Solana Devnet (mGEL)",
@@ -447,19 +465,18 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     mandateForm: {
       title: "მანდატის შექმნა",
-      subtitle: "განსაზღვრე ლიმიტები, რომლებსაც აგენტი ვერასდროს გადააბიჯებს.",
+      subtitle: "დააყენე ბიუჯეტი, ვადა და მაღაზიები, სადაც აგენტს შეუძლია შეძენა.",
       budgetLabel: "ბიუჯეტი (₾)",
       perTxLabel: "მაქს. 1 შეკვეთა (₾)",
       thresholdLabel: "დადასტურება ზემოთ (₾)",
-      thresholdHint: "ამ თანხაზე მეტი შესყიდვა მოითხოვს შენს თანხმობას.",
+      thresholdHint: "თუ შეკვეთის თანხა ამ ზღვარს გადააჭარბებს, გადაწყვეტილებას შენ მიიღებ.",
       categoriesLabel: "ნებადართული კატეგორიები",
       shopsLabel: "ნებადართული მაღაზიები",
       expiryLabel: "მოქმედების ვადა",
-      intentLabel: "დავალების აღწერა (Intent)",
-      defaultIntent: "ლეპტოპი პროგრამირებისთვის (i7, 16GB, 1TB) და ლეპტოპის ჩანთა 2000 ₾-მდე",
-      signing: "ხელმოწერა...",
-      signButton: "მანდატის ხელმოწერა",
-      signPhantomButton: (addr) => `Phantom-ით ხელმოწერა (${addr})`,
+      intentLabel: "შესყიდვის მიზანი (არასავალდებულო)",
+      signing: "მანდატი იქმნება…",
+      signButton: "მანდატის შექმნა",
+      createFailed: "მანდატის შექმნა ვერ მოხერხდა.",
       errBudget: "სრული ბიუჯეტი უნდა იყოს 0-ზე მეტი.",
       errPerTx: "ერთჯერადი ლიმიტი უნდა იყოს 0-ზე მეტი.",
       errThreshold: "დადასტურების ზღვარი არასწორია.",
@@ -481,7 +498,6 @@ export const STRINGS: Record<Lang, Strings> = {
       expiredText: "ამოიწურა",
       categories: "კატეგორიები",
       shops: "მაღაზიები",
-      phantomSigned: "Phantom ხელმოწერა ✓",
       txLabel: "ტრანზაქცია:",
       explorer: "Solana Explorer ↗",
       newMandate: "ახალი მანდატის შექმნა",
@@ -505,17 +521,17 @@ export const STRINGS: Record<Lang, Strings> = {
       receipts: "ქვითრები",
       passRequest: "გავლის მოთხოვნა",
       checking: "კართან მოწმდება…",
-      pause: "აგენტის შეჩერება",
-      resume: "აგენტის გაგრძელება",
-      paused: "აგენტი შეჩერებულია",
-      pauseHint: "ამ ჩანართში ახალი მოთხოვნები შეჩერებულია.",
+      pause: "ჩატის შეჩერება",
+      resume: "ჩატის გაგრძელება",
+      paused: "ჩატი შეჩერებულია",
+      pauseHint: "ამ ჩანართში ახალი მოთხოვნები შეჩერებულია. მიმდინარე გადახდების სტატუსი იხილე შეკვეთებში.",
       proof: "მტკიცებულება",
       viewProof: "Solana-ზე ნახვა",
       auditHistory: "შემოწმებების ისტორია",
       chooseDecision: "გადახდის დეტალების სანახავად აირჩიე გადაწყვეტილება.",
-      editMandate: "მანდატის შეცვლა",
+      editMandate: "ახალი მანდატის შექმნა",
       cancelEdit: "გაუქმება",
-      editHint: "ხელმოწერით შეიქმნება ახალი მანდატი ახალი ბიუჯეტით.",
+      editHint: "ახალ მანდატს ცალკე ბიუჯეტი ექნება და აგენტი მას გამოიყენებს.",
       rules: { budget: "ბიუჯეტი", category: "კატეგორია", shop: "მაღაზია", time: "ვადა" },
       rulePassed: "გაიარა",
       ruleFailed: "ვერ გაიარა",
@@ -545,25 +561,28 @@ export const STRINGS: Record<Lang, Strings> = {
       subtitle: "Claude Sonnet 5.5 / Gemini · მხოლოდ Zekari Shield MCP-ის გავლით",
       working: "მუშაობს...",
       ready: "მზადაა",
-      emptyTitle: "უთხარი აგენტს რა იყიდოს",
-      emptyWithMandate:
-        "აგენტი შეადარებს TechHub-სა და Saxli-ს, შეამოწმებს ლიმიტებს და საჭიროებისას მოგთხოვს დადასტურებას.",
-      emptyNoMandate:
-        "მოაწერე ხელი მანდატს, შემდეგ მისწერე აგენტს, რისი ყიდვა გსურს.",
-      quickPrompts: [
-        "მჭირდება ლეპტოპი პროგრამირებისთვის, i7, 16GB, 1TB, და ლეპტოპის ჩანთა.",
-        "ზამთრის ქურთუკიც მინდა",
-      ],
+      emptyTitle: "რისი შეძენა გინდა?",
+      emptyWithMandate: "მოიძიე და შეადარე პროდუქტები TechHub-სა და Saxli-ში.",
+      emptyNoMandate: "პროდუქტების მოძიება ახლავე შეგიძლია. შესაძენად ჯერ შექმენი მანდატი.",
       thinking: "აგენტი ფიქრობს და ამოწმებს მანდატს...",
       cancelled: "შეწყდა",
-      tbcRecovery: "ბიუჯეტი ავტომატურად დაბრუნდა — აგენტი ალტერნატიულ მაღაზიას სცდის.",
+      tbcRecovery: "ბარათით გადახდა უარყოფილია. სხვა მაღაზიაში მხოლოდ ახალი შეკვეთა გადაიხდება.",
       stoppedNotice: "პასუხი მომხმარებლის მიერ შეჩერდა.",
       retry: "ხელახლა ცდა",
-      noMandateHint: "აგენტის ხარჯვის ლიმიტების დასადგენად ხელი მოაწერე მანდატს.",
+      noMandateHint: "შესაძენად საჭიროა მოქმედი მანდატი.",
       placeholder: "მისწერე აგენტს",
       stop: "შეჩერება",
       send: "გაგზავნა",
       connErrorFallback: "აგენტთან კავშირი ვერ მოხერხდა",
+      interrupted: "აგენტის კავშირი გაწყდა. ხელახლა მოთხოვნამდე გადაამოწმე შეკვეთები.",
+      errors: {
+        timeout: "აგენტის პასუხის ვადა ამოიწურა.",
+        busy: "აგენტი დროებით გადატვირთულია. ცოტა ხანში სცადე.",
+        unavailable: "სავაჭრო აგენტი ამჟამად მიუწვდომელია.",
+        gateway_unavailable: "აგენტმა შეკვეთების სერვისთან დაკავშირება ვერ შეძლო.",
+        refused: "აგენტმა მოთხოვნა ვერ შეასრულა. სცადე მისი დაზუსტება.",
+        too_long: "პასუხისთვის მოთხოვნა ზედმეტად გრძელია. დააზუსტე, რას ეძებ.",
+      },
     },
     shield: {
       title: "Zekari Shield",
@@ -586,28 +605,41 @@ export const STRINGS: Record<Lang, Strings> = {
       explorerShort: "Explorer ↗",
     },
     approval: {
-      title: "მფლობელის დადასტურება საჭიროა",
-      desc: "ეს შესყიდვა აღემატება შენს მიერ დაყენებულ ავტომატურ ზღვარს. აგენტი იცდის შენს გადაწყვეტილებას.",
+      title: "საჭიროა თანხმობა",
+      desc: "შეკვეთა ავტომატური გადახდის ზღვარს აღემატება.",
       amount: "გადასახდელი თანხა",
       shop: "მაღაზია",
       order: "შეკვეთა",
       items: "ნივთები",
       mode: "ხელმოწერის რეჟიმი",
       reject: "უარყოფა",
-      signing: "ხელმოწერა...",
+      signing: "მუშავდება…",
       approve: "დადასტურება",
       approvePhantom: "Phantom-ით დადასტურება",
-      fallbackDemoOwner: "სერვერის გასაღებით დადასტურება (DEMO_OWNER fallback)",
-      stepBuild: "1/3 ტრანზაქცია იქმნება gateway-ზე...",
-      stepSign: "2/3 დაადასტურე ხელმოწერა Phantom-ში...",
-      stepSubmit: "3/3 იგზავნება Solana Devnet-ზე...",
-      decisionError: "გადაწყვეტილების გაგზავნა ვერ მოხერხდა",
+      fallbackDemoOwner: "სატესტო გადახდის დადასტურება სერვერის გასაღებით",
+      stepBuild: "ტრანზაქცია მზადდება…",
+      stepSign: "დაადასტურე ტრანზაქცია Phantom-ში…",
+      stepSubmit: "გადაწყვეტილება იგზავნება…",
+      decisionError: "გადაწყვეტილების შედეგი ვერ დადასტურდა. გადახდამდე გადაამოწმე შეკვეთის სტატუსი.",
+      requestedAt: "მოთხოვნის დრო",
+      viewOrder: "შეკვეთის ნახვა",
+      walletMismatch: "დაუკავშირე მანდატის მფლობელის Phantom საფულე.",
+      declined: "შესყიდვა უარყოფილია.",
+      paymentRecorded: "გადახდა დაფიქსირდა.",
+      requestChanged: "მოთხოვნის სტატუსი შეიცვალა ან ტრანზაქცია ვერ გაიგზავნა. გადაამოწმე შეკვეთა.",
+      unavailable: "დასადასტურებელი მოთხოვნები ვერ ჩაიტვირთა.",
+      paymentBlocked: (reason) => "თანხმობა მიღებულია, გადახდა კი ვერ შესრულდა." + " " + reason + ".",
     },
     drawer: {
       title: "შეკვეთები და ესქროუ",
       subtitle: "მიწოდების სტატუსი და დაბრუნების ფანჯარა",
       close: "დახურვა ✕",
       emptyTitle: "შეკვეთები ჯერ არ არის",
+      orderUnavailable: "შეკვეთის მიმდინარე მონაცემები აღარ არის ხელმისაწვდომი.",
+      loadFailed: "შეკვეთა ვერ ჩაიტვირთა.",
+      loadingOrder: "შეკვეთა იტვირთება…",
+      noEscrow: "ჩანაწერი არ მოიძებნა",
+      photoLabel: "დაზიანებული ნივთის ფოტო",
       emptyDesc: "როგორც კი აგენტი შექმნის კალათას და გადაიხდის, შეკვეთის სტატუსი აქ გამოჩნდება.",
       orderPrefix: "შეკვეთა",
       escrowLabel: "ესქროუ:",
@@ -633,27 +665,22 @@ export const STRINGS: Record<Lang, Strings> = {
       verdictTitle: "AI არბიტრის ვერდიქტი",
       verdictDamaged: "დაზიანებულია",
       verdictIntact: "დაზიანება არ ჩანს",
-      confidenceLabel: "სანდოობა (ავტო-დაბრუნების ზღვარი ≥ 85%)",
+      confidenceLabel: "შეფასების სანდოობა",
       reportTitle: "პრობლემის შეტყობინება",
-      windowClosed: "ფანჯარა დაიხურა",
-      reportDesc:
-        "ატვირთე მიწოდებული ნივთის ფოტო: Sonnet Vision შეადარებს კატალოგის სურათს და 85%+ სანდოობისას ავტომატურად დააბრუნებს თანხას.",
+      reportDesc: "ატვირთე დაზიანებული ნივთის ფოტო. თუ თანხა ავტომატურად ვერ დაბრუნდება, მოთხოვნას ადამიანი განიხილავს.",
       demoDamaged: "დემო: დაზიანებული ლეპტოპი",
       demoOk: "დემო: დაუზიანებელი ლეპტოპი",
       submitPhoto: "ფოტოს გაგზავნა და შეფასება",
       checkingPhoto: "AI არბიტრი ამოწმებს ფოტოს...",
-      manualFallback: "ხელით დაზიანებულად მონიშვნა (Fallback)",
+      manualFallback: "დაბრუნების მოთხოვნა ფოტოს გარეშე",
       processing: "დამუშავება...",
       errMediaType: "მხარდაჭერილია მხოლოდ JPEG, PNG ან WebP ფოტო.",
-      errFileSize: "ფოტოს ზომა არ უნდა აღემატებოდეს 8 MB-ს.",
+      errFileSize: "აირჩიე ფოტო, რომლის ზომაა 7 მბ-მდე.",
       errPhotoRead: "ფოტოს ჩატვირთვა ვერ მოხერხდა",
-      errPhotoVision400:
-        "ფოტოს AI შეფასება gateway-ზე ვერ შესრულდა. გამოიყენე „ხელით დაზიანებულად მონიშვნა“.",
-      msgPhotoRefunded:
-        "AI არბიტრმა დაზიანება დაადასტურა — თანხა დაბრუნდა მანდატის საცავში და ბიუჯეტი აღდგა.",
+      errPhotoVision400: "ფოტო ვერ გაიგზავნა. შეამოწმე ფაილი და ხელახლა სცადე.",
+      msgPhotoRefunded: "თანხა დაბრუნდა.",
       msgPhotoDisputed: "შეკვეთა გადავიდა დავის რეჟიმში ადამიანის განხილვისთვის.",
-      msgManualRefunded:
-        "თანხა დაბრუნდა მანდატის საცავში და ბიუჯეტი აღდგა (ხელით მონიშვნა).",
+      msgManualRefunded: "თანხა დაბრუნდა.",
       msgStatusUpdated: (status) => `შეკვეთის სტატუსი განახლდა: ${status}`,
     },
     demo: {
@@ -703,6 +730,8 @@ export const STRINGS: Record<Lang, Strings> = {
       confidence: (pct) => `(${pct}% დარწმუნება)`,
       auditRows: (count) => `აუდიტის ჩანაწერები (${count})`,
       gatewayError: (msg) => `gateway არ პასუხობს: ${msg}`,
+      decisionFailed: "გადაწყვეტილება ვერ დადასტურდა. განაახლე დავების სია და გადაამოწმე სტატუსი.",
+      loadFailed: "დავები ვერ ჩაიტვირთა.",
       reasons: {
         "refund window closed": "დაბრუნების ვადა გავიდა",
         "no damage seen": "AI-მ დაზიანება ვერ დაინახა",
@@ -717,10 +746,15 @@ export const STRINGS: Record<Lang, Strings> = {
       placeholder: "შეკვეთის ნომერი",
       checking: "მოწმდება…",
       checkBtn: "გადამოწმება",
-      verified: "✓ დადასტურებულია",
+      verified: "Solana-ს ანაბეჭდები ემთხვევა",
+      integrityOnly: "აუდიტის ჯაჭვი ხელუხლებელია",
+      integrityDesc: "ამ შეკვეთის ჩანაწერებს Solana-ზე შენახული ანაბეჭდები არ აქვს.",
+      noAnchor: "ანაბეჭდის გარეშე",
+      notFound: "ამ ნომრით აუდიტის ჩანაწერი ვერ მოიძებნა.",
+      unavailable: "შეკვეთის გადამოწმება ვერ მოხერხდა. ხელახლა სცადე.",
       brokenAt: (seq) => `✗ ჯაჭვი გაწყვეტილია ჩანაწერზე #${seq ?? "?"}`,
       verifiedDesc: (count) => `ამ შეკვეთის ${count} ჩანაწერი ხელუხლებელია.`,
-      brokenDesc: "ამ ჩანაწერიდან მოყოლებული აუდიტის ჟურნალი შეცვლილია ან ბლოკჩეინს არ ემთხვევა.",
+      brokenDesc: "აუდიტის ჩანაწერი ან Solana-ზე შენახული ანაბეჭდი ვერ გადამოწმდა.",
       colSeq: "#",
       colTime: "დრო",
       colAction: "ქმედება",
@@ -758,7 +792,7 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     topBar: {
       subtitle: "Shopping Agent · Zekari Shield",
-      devnetMock: "Devnet · Mock",
+      devnetMock: "Sandbox",
       solanaDevnet: "Solana Devnet",
       devnetMockTooltip: "Local mock chain (MOCK_CHAIN=true)",
       solanaDevnetTooltip: "Solana Devnet (mGEL)",
@@ -874,19 +908,18 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     mandateForm: {
       title: "Create mandate",
-      subtitle: "Set hard spending rules the agent can never bypass.",
+      subtitle: "Set the budget, expiry and shops where the agent can buy.",
       budgetLabel: "Budget (₾)",
       perTxLabel: "Max per order (₾)",
       thresholdLabel: "Approval above (₾)",
-      thresholdHint: "Purchases above this threshold require your signature.",
+      thresholdHint: "You decide whether to pay for orders above this amount.",
       categoriesLabel: "Allowed categories",
       shopsLabel: "Allowed shops",
       expiryLabel: "Expires at",
-      intentLabel: "Task description (Intent)",
-      defaultIntent: "Programming laptop (i7, 16GB, 1TB) and laptop bag up to 2000 ₾",
-      signing: "Signing...",
-      signButton: "Sign mandate",
-      signPhantomButton: (addr) => `Sign with Phantom (${addr})`,
+      intentLabel: "Shopping purpose (optional)",
+      signing: "Creating mandate…",
+      signButton: "Create mandate",
+      createFailed: "Could not create the mandate.",
       errBudget: "Total budget must be greater than 0.",
       errPerTx: "Per-order limit must be greater than 0.",
       errThreshold: "Invalid approval threshold.",
@@ -908,7 +941,6 @@ export const STRINGS: Record<Lang, Strings> = {
       expiredText: "Expired",
       categories: "Categories",
       shops: "Shops",
-      phantomSigned: "Phantom signed ✓",
       txLabel: "Tx:",
       explorer: "Solana Explorer ↗",
       newMandate: "Create new mandate",
@@ -932,17 +964,17 @@ export const STRINGS: Record<Lang, Strings> = {
       receipts: "Receipts",
       passRequest: "Pass request",
       checking: "Checking the gate…",
-      pause: "Pause agent",
-      resume: "Resume agent",
-      paused: "Agent paused",
-      pauseHint: "New agent requests are paused in this tab.",
+      pause: "Pause chat",
+      resume: "Resume chat",
+      paused: "Chat paused",
+      pauseHint: "New requests are paused in this tab. Check Orders for payments already submitted.",
       proof: "Proof",
       viewProof: "View on Solana",
       auditHistory: "Audit history",
       chooseDecision: "Select a gate decision to see its details.",
-      editMandate: "Edit mandate",
+      editMandate: "Create a new mandate",
       cancelEdit: "Cancel",
-      editHint: "Signing creates a new mandate with a fresh budget.",
+      editHint: "The agent will use the new mandate and its separate budget.",
       rules: { budget: "Budget", category: "Category", shop: "Store", time: "Time window" },
       rulePassed: "Passed",
       ruleFailed: "Failed",
@@ -972,25 +1004,28 @@ export const STRINGS: Record<Lang, Strings> = {
       subtitle: "Claude Sonnet 5.5 / Gemini · Gateway MCP only",
       working: "Working...",
       ready: "Ready",
-      emptyTitle: "Tell the agent what to buy",
-      emptyWithMandate:
-        "The agent compares TechHub and Saxli, respects your limits, and asks for approval above threshold.",
-      emptyNoMandate:
-        "Sign a mandate, then ask the agent to shop for you.",
-      quickPrompts: [
-        "I need a programming laptop with an i7, 16 GB RAM, 1 TB storage and a laptop bag.",
-        "I’d also like a winter jacket.",
-      ],
+      emptyTitle: "What are you shopping for?",
+      emptyWithMandate: "Search and compare products from TechHub and Saxli.",
+      emptyNoMandate: "You can search now. Create a mandate before placing an order.",
       thinking: "Agent is thinking and checking mandate...",
       cancelled: "Stopped",
-      tbcRecovery: "Budget restored automatically — agent will try the other shop.",
+      tbcRecovery: "The card payment was declined. Check your mandate for the available budget.",
       stoppedNotice: "Stopped by user.",
       retry: "Retry",
-      noMandateHint: "Sign a mandate to set your agent’s spending limits.",
+      noMandateHint: "An active mandate is required to buy.",
       placeholder: "Message your agent",
       stop: "Stop",
       send: "Send",
       connErrorFallback: "Could not reach the agent route",
+      interrupted: "The agent stopped responding. Check Orders before requesting the purchase again.",
+      errors: {
+        timeout: "The agent took too long to respond.",
+        busy: "The agent is busy. Try again in a moment.",
+        unavailable: "The shopping agent is currently unavailable.",
+        gateway_unavailable: "The agent could not reach the order service.",
+        refused: "The agent could not fulfil this request. Try rephrasing it.",
+        too_long: "The request exceeded the response limit. Narrow down what you’re looking for.",
+      },
     },
     shield: {
       title: "Zekari Shield",
@@ -1012,28 +1047,41 @@ export const STRINGS: Record<Lang, Strings> = {
       explorerShort: "Explorer ↗",
     },
     approval: {
-      title: "Owner approval required",
-      desc: "This purchase exceeds your auto-pay threshold. The agent is waiting for your decision.",
+      title: "Approval required",
+      desc: "This order exceeds the automatic payment threshold.",
       amount: "Total amount",
       shop: "Shop",
       order: "Order",
       items: "Items",
       mode: "Signing mode",
       reject: "Decline",
-      signing: "Signing...",
+      signing: "Submitting…",
       approve: "Approve once",
       approvePhantom: "Sign with Phantom",
-      fallbackDemoOwner: "Approve with server key (DEMO_OWNER fallback)",
-      stepBuild: "1/3 Building fresh tx on gateway...",
-      stepSign: "2/3 Confirm signature in Phantom...",
-      stepSubmit: "3/3 Submitting to Solana Devnet...",
-      decisionError: "Could not submit approval decision",
+      fallbackDemoOwner: "Approve test payment with server key",
+      stepBuild: "Preparing the transaction…",
+      stepSign: "Review the transaction in Phantom…",
+      stepSubmit: "Submitting your decision…",
+      decisionError: "The decision could not be confirmed. Check the order status before paying again.",
+      requestedAt: "Requested at",
+      viewOrder: "View order",
+      walletMismatch: "Connect the Phantom wallet that owns this mandate.",
+      declined: "Purchase declined.",
+      paymentRecorded: "Payment recorded.",
+      requestChanged: "This request has changed or the transaction couldn’t be submitted. Check the order before trying again.",
+      unavailable: "Pending approvals could not be loaded.",
+      paymentBlocked: (reason) => "Approval was recorded. Payment was blocked." + " " + reason + ".",
     },
     drawer: {
       title: "Orders & Escrow",
       subtitle: "Delivery status and refund window",
       close: "Close ✕",
       emptyTitle: "No orders yet",
+      orderUnavailable: "The current order details are no longer available.",
+      loadFailed: "Could not load the order.",
+      loadingOrder: "Loading order…",
+      noEscrow: "No escrow record",
+      photoLabel: "Photo of the damaged item",
       emptyDesc: "Orders checked out and funded by the agent will appear here.",
       orderPrefix: "Order",
       escrowLabel: "Escrow:",
@@ -1059,24 +1107,22 @@ export const STRINGS: Record<Lang, Strings> = {
       verdictTitle: "AI Arbiter verdict",
       verdictDamaged: "Damaged",
       verdictIntact: "No damage detected",
-      confidenceLabel: "Confidence (auto-refund ≥ 85%)",
+      confidenceLabel: "Assessment confidence",
       reportTitle: "Report a problem",
-      windowClosed: "Window closed",
-      reportDesc:
-        "Upload a photo of the delivered item: Sonnet Vision checks it and auto-refunds at ≥ 85% confidence.",
+      reportDesc: "Upload a photo of the damaged item. A person will review the request if an automatic refund can’t be issued.",
       demoDamaged: "Demo: damaged laptop",
       demoOk: "Demo: intact laptop",
       submitPhoto: "Upload & evaluate photo",
       checkingPhoto: "AI arbiter checking photo...",
-      manualFallback: "Mark damaged manually (Fallback)",
+      manualFallback: "Request a refund without a photo",
       processing: "Processing...",
       errMediaType: "Only JPEG, PNG, or WebP images are supported.",
-      errFileSize: "Image size must be under 8 MB.",
+      errFileSize: "Choose an image up to 7 MB.",
       errPhotoRead: "Could not read image file",
-      errPhotoVision400: "Vision evaluation failed on gateway. Use manual mark damaged below.",
-      msgPhotoRefunded: "AI arbiter confirmed damage — refunded to vault and budget restored.",
+      errPhotoVision400: "The photo couldn’t be submitted. Check the file and try again.",
+      msgPhotoRefunded: "The payment was refunded.",
       msgPhotoDisputed: "Order moved to Dispute Center for human review.",
-      msgManualRefunded: "Refunded to vault and budget restored (manual fallback).",
+      msgManualRefunded: "The payment was refunded.",
       msgStatusUpdated: (status) => `Order status updated: ${status}`,
     },
     demo: {
@@ -1126,6 +1172,8 @@ export const STRINGS: Record<Lang, Strings> = {
       confidence: (pct) => `(${pct}% confidence)`,
       auditRows: (count) => `Audit entries (${count})`,
       gatewayError: (msg) => `Gateway unreachable: ${msg}`,
+      decisionFailed: "The decision could not be confirmed. Refresh the list to check its status.",
+      loadFailed: "Could not load disputes.",
       reasons: {
         "refund window closed": "Refund window closed",
         "no damage seen": "AI detected no visible damage",
@@ -1140,10 +1188,15 @@ export const STRINGS: Record<Lang, Strings> = {
       placeholder: "Order ID",
       checking: "Verifying…",
       checkBtn: "Verify",
-      verified: "✓ Verified",
+      verified: "Solana anchors match",
+      integrityOnly: "Audit hash chain intact",
+      integrityDesc: "This order has no audit anchors on Solana.",
+      noAnchor: "No on-chain anchor",
+      notFound: "No audit entries match this order ID.",
+      unavailable: "Could not verify the order. Try again.",
       brokenAt: (seq) => `✗ Hash chain broken at row #${seq ?? "?"}`,
       verifiedDesc: (count) => `All ${count} audit entries for this order are intact.`,
-      brokenDesc: "Starting at this entry, the audit log was modified or does not match the on-chain Memo.",
+      brokenDesc: "An audit entry or its Solana anchor could not be verified.",
       colSeq: "#",
       colTime: "Time",
       colAction: "Action",

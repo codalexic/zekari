@@ -23,9 +23,9 @@ import {
   type AgentMessageParam,
   type DemoSettings,
 } from "@/lib/api";
-import { extractTxSig, formatLari } from "@/lib/format";
+import { extractTxSig, findBlockCode, formatLari } from "@/lib/format";
 import { useLang } from "@/lib/lang";
-import { signApprovalTransaction, signMandateIntent } from "@/lib/phantom";
+import { signApprovalTransaction } from "@/lib/phantom";
 import { ApprovalRequest } from "./ApprovalRequest";
 import { Chat, type ChatTurn } from "./Chat";
 import { DemoPanel } from "./DemoPanel";
@@ -70,7 +70,7 @@ function isCartMandate(v: unknown): v is CartMandate {
   );
 }
 
-export function ZekariWorkspace() {
+export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
   const { t } = useLang();
   const [mobilePanel, setMobilePanel] = useState<"mandate" | "gate" | "receipts">("gate");
   const [paused, setPaused] = useState(false);
@@ -81,8 +81,7 @@ export function ZekariWorkspace() {
   const approvalInFlight = useRef<{ orderId: string; submittedAt: number } | null>(null);
   // Mandate state
   const [mandate, setMandate] = useState<Mandate | null>(null);
-  const [mandateTx, setMandateTx] = useState<string | null>(null);
-  const [mandatePhantomSig, setMandatePhantomSig] = useState<string | null>(null);
+  const [mandateReceipt, setMandateReceipt] = useState<{ mandateId: string; tx: string } | null>(null);
   const [mandateLoading, setMandateLoading] = useState(true);
   const [mandateError, setMandateError] = useState<string | null>(null);
   const [mandateActionBusy, setMandateActionBusy] = useState(false);
@@ -94,7 +93,6 @@ export function ZekariWorkspace() {
   const [history, setHistory] = useState<AgentMessageParam[]>([]);
   const [plan, setPlan] = useState<PlanStep[]>([]);
   const [streaming, setStreaming] = useState(false);
-  const [chatError, setChatError] = useState<string | null>(null);
   const [lastUserPrompt, setLastUserPrompt] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const activeTurnIdRef = useRef<string | null>(null);
@@ -113,9 +111,13 @@ export function ZekariWorkspace() {
   // Orders, approvals & overlays
   const [ordersById, setOrdersById] = useState<Record<string, Order>>({});
   const [pendingApprovals, setPendingApprovals] = useState<Approval[]>([]);
-  const [approvalBusy, setApprovalBusy] = useState(false);
+  const approvalsRequest = useRef(0);
+  const approvalLock = useRef(false);
+  const [approvalsUnavailable, setApprovalsUnavailable] = useState(false);
+  const [activeApprovalId, setActiveApprovalId] = useState<string | null>(null);
+  const [approvalNotice, setApprovalNotice] = useState<{ message: string; error?: boolean } | null>(null);
   const [approvalStatusText, setApprovalStatusText] = useState<string | null>(null);
-  const [approvalError, setApprovalError] = useState<string | null>(null);
+  const [approvalError, setApprovalError] = useState<{ id: string; message: string } | null>(null);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
@@ -139,13 +141,28 @@ export function ZekariWorkspace() {
   }, []);
 
   const refreshApprovals = useCallback(async () => {
+    const request = ++approvalsRequest.current;
     try {
       const list = await getPendingApprovals();
+      if (request !== approvalsRequest.current) return;
       setPendingApprovals(list);
+      setApprovalsUnavailable(false);
     } catch {
-      // gateway might be temporarily unavailable
+      if (request === approvalsRequest.current) setApprovalsUnavailable(true);
     }
   }, []);
+
+  useEffect(() => {
+    const refreshVisible = () => {
+      if (document.visibilityState === "visible") void refreshApprovals();
+    };
+    const timer = window.setInterval(refreshVisible, 20_000);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisible);
+    };
+  }, [refreshApprovals]);
 
   const runVerifyAudit = useCallback(async () => {
     setChainStatus((prev) => ({ ...prev, loading: true }));
@@ -228,17 +245,18 @@ export function ZekariWorkspace() {
       }
 
       const fresh = entry.seq > lastAuditSeq.current;
-      if (fresh) lastAuditSeq.current = entry.seq;
+      if (!fresh) return;
+      lastAuditSeq.current = entry.seq;
 
       const submittedApproval = approvalInFlight.current;
       const fromApproval = submittedApproval && entry.order_id === submittedApproval.orderId
         && Date.now() - submittedApproval.submittedAt < 15_000;
       const isDecision = entry.action === "pay"
         ? entry.decision === "allow" || entry.decision === "block"
-        : entry.action === "approval_decision" && entry.decision === "block";
+        : entry.action === "approval_decision" && findBlockCode(entry.reason) === "APPROVAL_REJECTED";
 
       // Archive replay still updates the UI, but only an action from this workspace gets a motion cue.
-      if (fresh && isDecision && entry.order_id && !entry.order_id.startsWith("RT-")
+      if (isDecision && entry.order_id && !entry.order_id.startsWith("RT-")
           && (activeTurnIdRef.current || fromApproval)) {
         if (fromApproval) approvalInFlight.current = null;
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -271,6 +289,7 @@ export function ZekariWorkspace() {
         setDemoSettings((s) => ({ ...s, declineNextTbc: true }));
       }
       if (entry.action === "demo_reset") {
+        setOrdersById({});
         setDemoSettings({ shield: true, declineNextTbc: false });
       }
 
@@ -292,7 +311,8 @@ export function ZekariWorkspace() {
       if (
         entry.decision === "approval" ||
         entry.action === "approval_decision" ||
-        entry.action === "approval_expired"
+        entry.action === "approval_expired" ||
+        entry.action === "demo_reset"
       ) {
         refreshApprovals();
       }
@@ -311,17 +331,21 @@ export function ZekariWorkspace() {
         } else if (entry.action === "pay" && entry.decision === "block" && entry.reason?.includes("PAYMENT_DECLINED")) {
           updateOrder(oid, { status: "declined" });
           setDemoSettings((s) => ({ ...s, declineNextTbc: false }));
-        } else if (entry.action === "courier_shipped") {
+        } else if (entry.action === "courier_shipped" && entry.decision === "info") {
           updateOrder(oid, { status: "shipped" });
         } else if (entry.action === "confirm_delivery" && entry.decision === "info") {
           updateOrder(oid, { status: "delivered", delivered_at: entry.ts });
         } else if (entry.action === "refund" && entry.decision === "allow") {
           updateOrder(oid, { status: "refunded" });
-        } else if (entry.action === "refund" && entry.reason?.includes("dispute")) {
+        } else if (entry.action === "refund" && (entry.reason?.startsWith("disputed") || entry.reason?.startsWith("WindowClosed:"))) {
           updateOrder(oid, { status: "disputed" });
         } else if (entry.action === "release" && entry.decision === "allow") {
           updateOrder(oid, { status: "released" });
-        } else if (entry.action === "approval_decision" && entry.decision === "block") {
+        } else if (entry.action === "dispute_decision" && entry.decision === "allow") {
+          if (entry.reason?.startsWith("refund")) updateOrder(oid, { status: "refunded" });
+          if (entry.reason?.startsWith("release")) updateOrder(oid, { status: "released" });
+        } else if (entry.action === "approval_expired" ||
+          (entry.action === "approval_decision" && findBlockCode(entry.reason) === "APPROVAL_REJECTED")) {
           updateOrder(oid, { status: "declined" });
         }
       }
@@ -338,23 +362,16 @@ export function ZekariWorkspace() {
     if (decisionMotionTimer.current) clearTimeout(decisionMotionTimer.current);
   }, []);
 
-  async function handleCreateMandate(params: MandateParams, signWithPhantom: boolean) {
+  async function handleCreateMandate(params: MandateParams) {
     setMandateActionBusy(true);
     setMandateActionError(null);
     try {
-      let phantomSig: string | null = null;
-      if (signWithPhantom) {
-        const signed = await signMandateIntent(params);
-        phantomSig = signed.signature;
-        if (signed.owner) setWalletAddress(signed.owner);
-      }
       const { mandate: created, tx } = await createMandate(params);
       setMandate(created);
-      setMandateTx(tx);
-      setMandatePhantomSig(phantomSig);
+      setMandateReceipt({ mandateId: created.mandate_id, tx });
       setShowCreateForm(false);
     } catch (err) {
-      setMandateActionError(err instanceof Error ? err.message : "მანდატის შექმნა ვერ მოხერხდა");
+      setMandateActionError(err instanceof Error ? err.message : t.mandateForm.createFailed);
     } finally {
       setMandateActionBusy(false);
     }
@@ -374,34 +391,59 @@ export function ZekariWorkspace() {
   }
 
   async function handleApprovalDecision(approvalId: string, approve: boolean, usePhantom: boolean) {
-    setApprovalBusy(true);
+    if (approvalLock.current || approvalsUnavailable) return;
+    approvalLock.current = true;
+    setActiveApprovalId(approvalId);
     setApprovalError(null);
+    setApprovalNotice(null);
     setApprovalStatusText(null);
     try {
       let signedTx: string | undefined;
       if (approve && usePhantom) {
+        if (walletAddress && mandate && walletAddress !== mandate.owner) {
+          setApprovalError({ id: approvalId, message: t.approval.walletMismatch });
+          return;
+        }
         setApprovalStatusText(t.approval.stepBuild);
         const built = await buildApprovalTx(approvalId);
         setApprovalStatusText(t.approval.stepSign);
         signedTx = await signApprovalTransaction(built.tx);
-        setApprovalStatusText(t.approval.stepSubmit);
       }
+      setApprovalStatusText(t.approval.stepSubmit);
       const approval = pendingApprovals.find((candidate) => candidate.approval_id === approvalId);
       if (approval) approvalInFlight.current = { orderId: approval.order_id, submittedAt: Date.now() };
-      await decideApproval(approvalId, approve, signedTx);
-      await Promise.all([refreshApprovals(), refreshMandate()]);
+      const { result } = await decideApproval(approvalId, approve, signedTx);
+      if (!approve) {
+        setApprovalNotice({ message: t.approval.declined });
+      } else if (result.ok) {
+        setApprovalNotice({ message: t.approval.paymentRecorded });
+        const payment = result.data as Pick<Order, "order_id" | "status" | "tx" | "payment_mandate">;
+        if (payment?.order_id) {
+          const { order_id, ...patch } = payment;
+          updateOrder(order_id, patch);
+        }
+      } else {
+        const reason = t.blocks[result.blocked.code];
+        setApprovalNotice({ message: t.approval.paymentBlocked(reason.title), error: true });
+      }
     } catch (err) {
       approvalInFlight.current = null;
-      setApprovalError(err instanceof Error ? err.message : t.approval.decisionError);
+      const status = (err as { status?: number }).status;
+      if (status === 404 || status === 409) {
+        setApprovalNotice({ message: t.approval.requestChanged, error: true });
+      } else {
+        setApprovalNotice({ message: t.approval.decisionError, error: true });
+      }
     } finally {
-      setApprovalBusy(false);
+      await Promise.all([refreshApprovals(), refreshMandate()]);
+      approvalLock.current = false;
+      setActiveApprovalId(null);
       setApprovalStatusText(null);
     }
   }
 
   async function handleSendMessage(text: string) {
     if (paused || abortRef.current) return;
-    setChatError(null);
     setLastUserPrompt(text);
     const at = Date.now();
     const userTurnId = `u-${at}`;
@@ -547,12 +589,13 @@ export function ZekariWorkspace() {
           }
 
           if (event.type === "error") {
+            const error = t.chat.errors[event.message] ?? t.chat.interrupted;
             setTurns((prev) =>
               prev.map((t) =>
                 t.id === assistantTurnId
                   ? {
                       ...t,
-                      error: event.message,
+                      error,
                       toolCalls: (t.toolCalls ?? []).map((tc) =>
                         tc.result ? tc : { ...tc, cancelled: true },
                       ),
@@ -575,13 +618,14 @@ export function ZekariWorkspace() {
       );
     } catch (err) {
       markPendingToolsCancelled(assistantTurnId);
-      if ((err as Error).name !== "AbortError") {
+      if (!controller.signal.aborted) {
+        const error = err instanceof Error ? t.chat.errors[err.message] ?? t.chat.interrupted : t.chat.interrupted;
         setTurns((prev) =>
           prev.map((t) =>
             t.id === assistantTurnId
               ? {
                   ...t,
-                  error: err instanceof Error ? err.message : "აგენტთან კავშირი ვერ მოხერხდა",
+                  error,
                 }
               : t,
           ),
@@ -644,38 +688,48 @@ export function ZekariWorkspace() {
     setTurns([]);
     setHistory([]);
     setPlan([]);
-    setChatError(null);
     setOrdersById({});
     setPendingApprovals([]);
+    setApprovalNotice(null);
+    setApprovalError(null);
     setSelectedOrderId(null);
     setDrawerOpen(false);
     setMandate(null);
-    setMandateTx(null);
-    setMandatePhantomSig(null);
+    setMandateReceipt(null);
     setShowCreateForm(false);
     refreshMandate();
     runVerifyAudit();
   }
 
   const ordersList = Object.values(ordersById);
-  const activeApproval = pendingApprovals[0] ?? null;
+  const lastReset = auditEntries.findLastIndex((entry) => entry.action === "demo_reset");
+  const orderIds = [...new Set([
+    ...auditEntries.slice(lastReset + 1).flatMap((entry) =>
+      entry.action === "checkout" && entry.decision === "allow" && entry.order_id && /^\d{1,20}$/.test(entry.order_id)
+        ? [entry.order_id]
+        : [],
+    ),
+    ...pendingApprovals.map((approval) => approval.order_id),
+    ...Object.keys(ordersById),
+  ])];
+  const pendingOrderIds = new Set(pendingApprovals.map((approval) => approval.order_id));
   const activeRail = ordersList.at(-1)?.rail ?? null;
+  const rememberOrder = useCallback((order: Order) => {
+    setOrdersById((prev) => ({ ...prev, [order.order_id]: prev[order.order_id] ?? order }));
+  }, []);
   const payments = auditEntries.filter((entry) =>
     !entry.order_id?.startsWith("RT-") && (
       (entry.action === "pay" && entry.decision !== "info") ||
       (Boolean(entry.order_id) && (entry.action === "approval_expired" ||
-        (entry.action === "approval_decision" && entry.decision === "block")))
+        (entry.action === "approval_decision" && findBlockCode(entry.reason) === "APPROVAL_REJECTED")))
     ),
   );
-  const activeRequestSeq = activeApproval
-    ? [...payments].reverse().find((entry) => entry.decision === "approval" && entry.order_id === activeApproval.order_id)?.seq
-    : undefined;
   const latestByOrder = new Map<string, number>();
   for (const payment of payments) {
     if (payment.order_id) latestByOrder.set(payment.order_id, payment.seq);
   }
   const paymentEntries = payments.filter((entry) => {
-    if (entry.seq === activeRequestSeq) return false;
+    if (entry.decision === "approval" && entry.order_id && pendingOrderIds.has(entry.order_id)) return false;
     return entry.decision !== "approval" || !entry.order_id || latestByOrder.get(entry.order_id) === entry.seq;
   }).slice(-40);
   const inspected = auditEntries.find((entry) => entry.seq === selectedAuditSeq) ?? paymentEntries.at(-1);
@@ -711,11 +765,14 @@ export function ZekariWorkspace() {
         remaining={mandate?.remaining}
         paused={paused}
         onTogglePause={togglePause}
-        ordersCount={ordersList.length}
+        ordersCount={orderIds.length}
         demoOpen={demoOpen}
         walletAddress={walletAddress}
         onWalletChange={setWalletAddress}
-        onOpenOrders={() => setDrawerOpen(true)}
+        onOpenOrders={() => {
+          setSelectedOrderId(orderIds.at(-1) ?? null);
+          setDrawerOpen(true);
+        }}
         onToggleDemo={() => setDemoOpen((v) => !v)}
       />
 
@@ -754,8 +811,7 @@ export function ZekariWorkspace() {
             ) : mandate && !showCreateForm ? (
               <MandateCard
                 mandate={mandate}
-                mandateTx={mandateTx}
-                phantomSignature={mandatePhantomSig}
+                mandateTx={mandateReceipt?.mandateId === mandate.mandate_id ? mandateReceipt.tx : null}
                 revoking={mandateActionBusy}
                 error={mandateActionError}
                 onRevoke={handleRevokeMandate}
@@ -763,7 +819,6 @@ export function ZekariWorkspace() {
               />
             ) : (
               <MandateForm
-                walletAddress={walletAddress}
                 initialMandate={mandate ?? undefined}
                 onCancel={mandate ? () => setShowCreateForm(false) : undefined}
                 onSubmit={handleCreateMandate}
@@ -779,11 +834,12 @@ export function ZekariWorkspace() {
             turns={turns}
             plan={plan}
             streaming={streaming}
-            error={chatError}
             mandate={mandate}
             ordersById={ordersById}
             onSend={handleSendMessage}
-            onRetryLast={handleRetryLast}
+            onRetryLast={turns.at(-1)?.toolCalls?.some((call) => call.name === "pay" || call.name === "wait_for_approval")
+              ? undefined
+              : handleRetryLast}
             onStop={handleStop}
             onOpenOrder={handleOpenOrder}
             paymentEntries={paymentEntries}
@@ -794,17 +850,35 @@ export function ZekariWorkspace() {
             onShowMandate={() => focusPanel("mandate")}
             mandateReady={!mandateLoading && !mandateError}
             paused={paused}
-            pendingRequest={activeApproval ? (
-              <ApprovalRequest
-                key={activeApproval.approval_id}
-                approval={activeApproval}
-                order={ordersById[activeApproval.order_id]}
-                walletAddress={walletAddress}
-                submitting={approvalBusy}
-                statusText={approvalStatusText}
-                error={approvalError}
-                onDecide={handleApprovalDecision}
-              />
+            pendingRequest={pendingApprovals.length || approvalsUnavailable || approvalNotice ? (
+              <div className="space-y-3">
+                {approvalsUnavailable && (
+                  <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-tint p-3 text-sm text-danger">
+                    <span>{t.approval.unavailable}</span>
+                    <button type="button" onClick={refreshApprovals} className="ui-button ui-outline">{t.leftPanel.retry}</button>
+                  </div>
+                )}
+                {pendingApprovals.map((approval) => (
+                  <ApprovalRequest
+                    key={approval.approval_id}
+                    approval={approval}
+                    order={ordersById[approval.order_id]}
+                    demoOwner={demoOwner}
+                    submitting={activeApprovalId !== null || approvalsUnavailable}
+                    active={activeApprovalId === approval.approval_id}
+                    statusText={approvalStatusText}
+                    error={approvalError?.id === approval.approval_id ? approvalError.message : null}
+                    onDecide={handleApprovalDecision}
+                    onOpenOrder={handleOpenOrder}
+                  />
+                ))}
+                {approvalNotice && (
+                  <p role={approvalNotice.error ? "alert" : "status"} className={"rounded-xl border p-3 text-sm " +
+                    (approvalNotice.error ? "border-danger/30 bg-danger-tint text-danger" : "border-line bg-recess text-ink")}>
+                    {approvalNotice.message}
+                  </p>
+                )}
+              </div>
             ) : null}
           />
         </div>
@@ -819,6 +893,7 @@ export function ZekariWorkspace() {
             entries={auditEntries}
             selected={inspected}
             orders={ordersById}
+            orderIds={orderIds}
             connectionState={streamState}
             chainStatus={chainStatus}
             shieldOn={demoSettings.shield}
@@ -830,27 +905,30 @@ export function ZekariWorkspace() {
           <section aria-labelledby="receipts-title" className="border-t border-line pt-5">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h3 id="receipts-title" className="text-card-title font-medium">{t.workspace.receipts}</h3>
-              {ordersList.length > 0 && <span className="text-xs tabular-nums text-secondary">{ordersList.length}</span>}
+              {orderIds.length > 0 && <span className="text-xs tabular-nums text-secondary">{orderIds.length}</span>}
             </div>
-            {ordersList.length === 0 ? (
+            {orderIds.length === 0 ? (
               <p className="text-sm text-secondary">{t.workspace.noReceipts}</p>
             ) : (
               <ul className="divide-y divide-line">
-                {[...ordersList].reverse().map((order) => (
-                  <li key={order.order_id}>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenOrder(order.order_id)}
-                      className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-2.5 text-left text-sm transition-colors hover:bg-recess"
-                    >
-                      <span className="min-w-0">
-                        <span className="block break-words font-medium">{t.shops[order.shop]} #{order.order_id}</span>
-                        <span className="block text-xs text-secondary">{t.orderStatus[order.status]}</span>
-                      </span>
-                      <span className="shrink-0 font-medium tabular-nums">{formatLari(order.total)}</span>
-                    </button>
-                  </li>
-                ))}
+                {[...orderIds].reverse().map((orderId) => {
+                  const order = ordersById[orderId];
+                  return (
+                    <li key={orderId}>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenOrder(orderId)}
+                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-2 py-2.5 text-left text-sm transition-colors hover:bg-recess"
+                      >
+                        <span className="min-w-0">
+                          <span className="block break-words font-medium">{order ? t.shops[order.shop] : t.approval.order} #{orderId}</span>
+                          {order && <span className="block text-xs text-secondary">{t.orderStatus[order.status]}</span>}
+                        </span>
+                        {order && <span className="shrink-0 font-medium tabular-nums">{formatLari(order.total)}</span>}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -885,7 +963,9 @@ export function ZekariWorkspace() {
 
       <OrderDrawer
         open={drawerOpen}
-        orders={ordersList}
+        orderIds={orderIds}
+        orders={ordersById}
+        onOrderLoaded={rememberOrder}
         selectedOrderId={selectedOrderId}
         onSelectOrder={setSelectedOrderId}
         onClose={() => setDrawerOpen(false)}

@@ -10,7 +10,6 @@ import { WorkspaceIcon } from "./WorkspaceIcon";
 export function MandateCard({
   mandate,
   mandateTx,
-  phantomSignature,
   revoking,
   error,
   onRevoke,
@@ -18,7 +17,6 @@ export function MandateCard({
 }: {
   mandate: Mandate;
   mandateTx?: string | null;
-  phantomSignature?: string | null;
   revoking: boolean;
   error: string | null;
   onRevoke: () => Promise<void>;
@@ -75,7 +73,7 @@ export function MandateCard({
       <div>
         {error && <p role="alert" className="mb-3 break-words text-sm text-danger">{error}</p>}
         <div className="flex flex-wrap gap-1.5">
-          <button type="button" onClick={onNewMandate} className="ui-button ui-outline">
+          <button type="button" disabled={revoking} onClick={onNewMandate} className="ui-button ui-outline">
             {inactive ? t.mandateCard.newMandate : t.workspace.editMandate}
           </button>
           {!inactive && (
@@ -132,7 +130,6 @@ export function MandateCard({
           <div className="space-y-2 pb-3 text-sm text-secondary">
             <p className="break-words">{mandate.task}</p>
             <p className="break-all font-mono text-xs">{mandate.intent_hash}</p>
-            {phantomSignature && <p>{t.mandateCard.phantomSigned} <span className="font-mono text-xs">{phantomSignature.slice(0, 10)}…</span></p>}
             {mandateTx && (
               <p className="flex flex-wrap items-baseline gap-x-2">
                 {t.mandateCard.txLabel}

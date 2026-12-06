@@ -4,7 +4,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI, type Interactions } from "@google/genai";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { PORTS, type AgentEvent, type ToolResult } from "@zekari/shared";
+import type { AgentEvent, ToolResult } from "@zekari/shared";
+import { gatewayMcpUrl, parseMcpToolResult } from "@/lib/gateway-mcp";
 import { AGENT_SYSTEM_PROMPT } from "./prompt";
 
 export const runtime = "nodejs";
@@ -80,11 +81,6 @@ function reloadRootEnvIfMissingKeys() {
   }
 }
 
-function gatewayMcpUrl(): URL {
-  const base = (process.env.GATEWAY_URL || `http://localhost:${PORTS.gateway}`).replace(/\/+$/, "");
-  return new URL(`${base}/mcp`);
-}
-
 function parsePlanSteps(input: unknown): PlanStep[] {
   if (!input || typeof input !== "object") return [];
   const raw = (input as { steps?: unknown }).steps;
@@ -137,37 +133,6 @@ function isTimeoutError(err: unknown): boolean {
     err.name === "APIConnectionTimeoutError" ||
     /timed?\s*out/i.test(err.message)
   );
-}
-
-function parseMcpToolResult(res: Awaited<ReturnType<Client["callTool"]>>): ToolResult {
-  const content = Array.isArray(res.content) ? res.content : [];
-  const textParts = content
-    .filter(
-      (c): c is { type: "text"; text: string } =>
-        Boolean(c) && typeof c === "object" && c.type === "text" && typeof c.text === "string",
-    )
-    .map((c) => c.text);
-  const rawText = textParts.join("\n").trim();
-
-  if (rawText) {
-    try {
-      const parsed = JSON.parse(rawText) as ToolResult;
-      if (parsed && typeof parsed === "object" && typeof parsed.ok === "boolean") {
-        return parsed;
-      }
-      return { ok: true, data: parsed };
-    } catch {
-      if (res.isError) {
-        return { ok: false, blocked: { code: "INTERNAL_ERROR", reason: rawText } };
-      }
-      return { ok: true, data: rawText };
-    }
-  }
-
-  if (res.isError) {
-    return { ok: false, blocked: { code: "INTERNAL_ERROR", reason: "gateway tool returned an empty error" } };
-  }
-  return { ok: true, data: null };
 }
 
 function normalizeIncomingMessages(body: unknown): Anthropic.MessageParam[] | null {
@@ -232,35 +197,12 @@ function toGeminiInitialInput(messages: Anthropic.MessageParam[]): Interactions.
   return steps;
 }
 
-function formatErrorMessage(err: unknown): string {
-  if (isTimeoutError(err)) {
-    return "აგენტის პასუხს დრო ამოეწურა (timeout). გთხოვთ სცადოთ თავიდან.";
+function getAgentError(err: unknown): string {
+  if (isTimeoutError(err)) return "timeout";
+  if (err instanceof Anthropic.RateLimitError || (err instanceof Error && /429|quota|rate.?limit/i.test(err.message))) {
+    return "busy";
   }
-  if (err instanceof Anthropic.AuthenticationError) {
-    return "ANTHROPIC_API_KEY არასწორია ან არ არის გააქტიურებული.";
-  }
-  if (err instanceof Anthropic.RateLimitError) {
-    return "Anthropic API-ის ლიმიტი დროებით გადატვირთულია. სცადეთ რამდენიმე წამში.";
-  }
-  if (err instanceof Anthropic.APIConnectionError) {
-    return "Anthropic სერვერთან დაკავშირება ვერ მოხერხდა. შეამოწმეთ ინტერნეტ-კავშირი და სცადეთ თავიდან.";
-  }
-  if (err instanceof Anthropic.APIError) {
-    if (err.status && err.status >= 500) {
-      return `Anthropic სერვერი დროებით გადატვირთულია (HTTP ${err.status}). სცადეთ რამდენიმე წამში.`;
-    }
-    return `მოდელის შეცდომა (${err.status ?? "API"}): ${err.message}`;
-  }
-  if (err instanceof Error) {
-    if (/api.?key|401|403|permission/i.test(err.message)) {
-      return `API გასაღების შეცდომა: ${err.message}`;
-    }
-    if (/429|quota|rate.?limit/i.test(err.message)) {
-      return "მოდელის API ლიმიტი დროებით გადატვირთულია. სცადეთ რამდენიმე წამში.";
-    }
-    return `შეცდომა აგენტის მუშაობისას: ${err.message}`;
-  }
-  return "უცნობი შეცდომა აგენტის მუშაობისას.";
+  return "unavailable";
 }
 
 async function callMcpTool(
@@ -338,7 +280,7 @@ async function runAnthropicLoop(args: {
     if (finalMessage.stop_reason === "refusal") {
       send({
         type: "error",
-        message: "აგენტმა ამ მოთხოვნის შესრულებაზე უარი თქვა. სცადეთ მოთხოვნის შეცვლა.",
+        message: "refused",
       });
       return;
     }
@@ -346,7 +288,7 @@ async function runAnthropicLoop(args: {
     if (finalMessage.stop_reason === "pause_turn") {
       send({
         type: "error",
-        message: "აგენტის პასუხი შეჩერდა შუა ეტაპზე. გთხოვთ სცადოთ თავიდან.",
+        message: "interrupted",
       });
       return;
     }
@@ -357,7 +299,7 @@ async function runAnthropicLoop(args: {
     ) {
       send({
         type: "error",
-        message: "პასუხმა მაქსიმალურ სიგრძეს მიაღწია. გთხოვთ დააზუსტოთ მოთხოვნა.",
+        message: "too_long",
       });
       return;
     }
@@ -560,7 +502,7 @@ async function runGeminiLoop(args: {
     if (finalStatus === "failed" || finalStatus === "cancelled") {
       send({
         type: "error",
-        message: "აგენტმა ამ მოთხოვნის შესრულებაზე უარი თქვა ან შეწყდა. სცადეთ თავიდან.",
+        message: "interrupted",
       });
       return;
     }
@@ -568,7 +510,7 @@ async function runGeminiLoop(args: {
     if (finalStatus === "incomplete" || finalStatus === "budget_exceeded") {
       send({
         type: "error",
-        message: "პასუხმა მაქსიმალურ სიგრძეს მიაღწია. გთხოვთ დააზუსტოთ მოთხოვნა.",
+        message: "too_long",
       });
       return;
     }
@@ -722,8 +664,7 @@ export async function POST(request: Request) {
         if (!anthropicKey && !geminiKey) {
           send({
             type: "error",
-            message:
-              "ANTHROPIC_API_KEY ან GEMINI_API_KEY არ არის შევსებული (.env ფაილში). დაამატეთ გასაღები და სცადეთ თავიდან.",
+            message: "unavailable",
           });
           return;
         }
@@ -734,11 +675,10 @@ export async function POST(request: Request) {
         try {
           await client.connect(transport, { timeout: MCP_CONNECT_TIMEOUT_MS, signal: request.signal });
           mcp = client;
-        } catch (err) {
-          const detail = err instanceof Error ? err.message : String(err);
+        } catch {
           send({
             type: "error",
-            message: `Zekari Shield gateway-თან დაკავშირება ვერ მოხერხდა (${detail}). გადაამოწმეთ, რომ gateway ჩართულია.`,
+            message: "gateway_unavailable",
           });
           return;
         }
@@ -749,11 +689,10 @@ export async function POST(request: Request) {
             timeout: MCP_CONNECT_TIMEOUT_MS,
             signal: request.signal,
           });
-        } catch (err) {
-          const detail = err instanceof Error ? err.message : String(err);
+        } catch {
           send({
             type: "error",
-            message: `Zekari Shield-ის ინსტრუმენტების სიის მიღება ვერ მოხერხდა (${detail}). სცადეთ თავიდან.`,
+            message: "gateway_unavailable",
           });
           return;
         }
@@ -788,7 +727,7 @@ export async function POST(request: Request) {
         }
       } catch (err) {
         if (!request.signal.aborted) {
-          send({ type: "error", message: formatErrorMessage(err) });
+          send({ type: "error", message: getAgentError(err) });
         }
       } finally {
         clearInterval(ping);
