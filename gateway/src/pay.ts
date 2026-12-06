@@ -41,7 +41,8 @@ function confirmAtMerchant(order_id: string) {
 }
 
 // PLAN A4 pay, steps 1–8. ownerSigned is true only when called from an approved approval.
-export async function pay(input: { order_id: string; pay_to?: string }, ownerSigned = false): Promise<ToolResult<PayResult>> {
+// signed_tx: the owner signed our pay tx in Phantom (approvals/:id/build), send that instead of building one
+export async function pay(input: { order_id: string; pay_to?: string }, ownerSigned = false, signed_tx?: string): Promise<ToolResult<PayResult>> {
   const { order_id, pay_to } = input;
 
   // 1. the signed cart
@@ -85,7 +86,7 @@ export async function pay(input: { order_id: string; pay_to?: string }, ownerSig
     let anchor_tx: string | null = null;
     if (cart.rail === "solana-escrow") {
       // 5. Solana escrow
-      ({ tx } = await vault.pay({ order_id, amount: cart.total, category: cart.category, cart_hash: cart.cart_hash, merchant, memo: auditHead(), ownerSigned }));
+      ({ tx } = await vault.pay({ order_id, amount: cart.total, category: cart.category, cart_hash: cart.cart_hash, merchant, memo: auditHead(), ownerSigned, signed_tx }));
       // the Memo carries the head before this row, i.e. this row's prev_hash; mock sigs anchor nothing
       if (!tx.startsWith("MOCK_")) anchor_tx = tx;
     } else {

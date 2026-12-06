@@ -23,6 +23,14 @@ That starts the web app on :3000, the gateway (Zekari Shield) on :4000 and the t
 - `pnpm typecheck` checks every package.
 - `npx tsx scripts/attacks.ts` runs the red-team attacks against the running gateway, with Zekari Shield off and on.
 
+### On devnet
+
+1. `pnpm setup:devnet` makes devnet wallets in `keys/` (gitignored), the mGEL mint and the shops' token accounts. If the airdrop is rate-limited, fund the printed deployer address at https://faucet.solana.com and run it again.
+2. Deploy the program once (devnet only takes sBPF v3, so Solana CLI 4.5+): `cd program && cargo build-sbf --tools-version v1.58 --arch v3 --manifest-path programs/zekari_vault/Cargo.toml && solana program deploy target/deploy/zekari_vault.so --program-id target/deploy/zekari_vault-keypair.json -k ../keys/deployer.json -u devnet`. It's live at `4j791EequDRgZN7EFdsrHo6neXqpbho7RsTgYoGTmAG7`.
+3. Copy the lines from `keys/devnet.env` into `.env` (they set `MOCK_CHAIN=false`), then `pnpm dev` and `pnpm smoke`.
+
+`cd program && anchor build && cargo test` runs the program's LiteSVM tests.
+
 ## Demo controls
 
 All `POST`, on the gateway unless noted.

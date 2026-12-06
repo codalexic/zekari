@@ -5,7 +5,7 @@ import { canonicalJson, type AuditEntry } from "@zekari/shared";
 const db = new DatabaseSync(process.env.AUDIT_DB || "audit.sqlite");
 db.exec(`CREATE TABLE IF NOT EXISTS audit (seq INTEGER PRIMARY KEY, entry TEXT NOT NULL)`);
 
-const GENESIS = "0".repeat(64);
+export const GENESIS = "0".repeat(64);
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 type NewEntry = Pick<AuditEntry, "actor" | "action" | "decision"> &
@@ -32,7 +32,7 @@ function head(): AuditEntry | undefined {
 // last row's hash, or genesis; goes into the Memo on every pay and refund
 export const auditHead = (): string => head()?.hash ?? GENESIS;
 
-function hashOf(e: Omit<AuditEntry, "hash">) {
+export function hashOf(e: Omit<AuditEntry, "hash">) {
   return sha256(e.prev_hash + canonicalJson(e));
 }
 

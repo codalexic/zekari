@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
-import { audit } from "../audit.js";
+import { audit, auditHead } from "../audit.js";
+import { toBlock, vault } from "../chain/index.js";
 import { expireIfStale, pay } from "../pay.js";
-import { approvalResults, approvals, orders } from "../state.js";
+import { approvalResults, approvals, carts, orders } from "../state.js";
 
 export const approvalRoutes = Router();
 
@@ -33,12 +34,6 @@ approvalRoutes.post("/approvals/:id/decision", async (req, res) => {
     res.status(409).json({ error: `approval already ${a.status}` });
     return;
   }
-  if (parsed.data.signed_tx) {
-    audit({ actor: "human", action: "approval_decision", decision: "block", reason: "INTERNAL_ERROR: Phantom path not built yet", order_id: a.order_id });
-    res.status(501).json({ error: "signed_tx needs the real chain (#11), use MOCK_CHAIN or DEMO_OWNER" });
-    return;
-  }
-
   if (!parsed.data.approve) {
     a.status = "rejected";
     const order = orders.get(a.order_id);
@@ -50,10 +45,50 @@ approvalRoutes.post("/approvals/:id/decision", async (req, res) => {
     return;
   }
 
-  // MOCK: with MOCK_CHAIN / DEMO_OWNER the server co-signs as the owner; Phantom comes with #11
+  // with signed_tx the owner signed in Phantom; MOCK: without it the server co-signs (MOCK_CHAIN / DEMO_OWNER)
+  const via = parsed.data.signed_tx ? "phantom" : "server";
+  audit({ actor: "human", action: "approval_decision", decision: "allow", reason: `approved approval_id=${a.approval_id} via ${via}`, order_id: a.order_id });
+  const result = await pay({ order_id: a.order_id }, true, parsed.data.signed_tx); // writes its own audit row
+  // a bad or stale Phantom tx: keep the approval open so the owner can build and sign again
+  if (!result.ok && parsed.data.signed_tx && result.blocked.code === "INTERNAL_ERROR") {
+    res.status(409).json({ approval: a, result });
+    return;
+  }
   a.status = "approved";
-  audit({ actor: "human", action: "approval_decision", decision: "allow", reason: `approved approval_id=${a.approval_id}`, order_id: a.order_id });
-  const result = await pay({ order_id: a.order_id }, true); // writes its own audit row
   approvalResults.set(a.approval_id, result);
   res.json({ approval: a, result });
+});
+
+// B5: a fresh pay tx (new blockhash) with the owner as required signer; the agent has already signed
+approvalRoutes.post("/approvals/:id/build", async (req, res) => {
+  const a = approvals.get(req.params.id);
+  const cart = a && carts.get(a.order_id);
+  if (!a || !cart) {
+    audit({ actor: "gateway", action: "approval_build", decision: "block", reason: "INTERNAL_ERROR: unknown approval_id", input: { approval_id: req.params.id } });
+    res.status(404).json({ error: "unknown approval_id" });
+    return;
+  }
+  expireIfStale(a);
+  if (a.status !== "pending") {
+    audit({ actor: "gateway", action: "approval_build", decision: "block", reason: `INTERNAL_ERROR: approval already ${a.status}`, order_id: a.order_id });
+    res.status(409).json({ error: `approval already ${a.status}` });
+    return;
+  }
+  try {
+    const { tx_base64 } = await vault.buildPay({
+      order_id: cart.order_id,
+      amount: cart.total,
+      category: cart.category,
+      cart_hash: cart.cart_hash,
+      merchant: cart.merchant,
+      memo: auditHead(),
+      ownerSigned: true,
+    });
+    audit({ actor: "gateway", action: "approval_build", decision: "info", reason: `pay tx built for Phantom, approval_id=${a.approval_id}`, order_id: a.order_id });
+    res.json({ approval_id: a.approval_id, tx: tx_base64 });
+  } catch (err) {
+    const { code, reason } = toBlock(err);
+    audit({ actor: "gateway", action: "approval_build", decision: "block", reason: `${code}: ${reason}`, order_id: a.order_id });
+    res.status(code === "TIMEOUT" ? 504 : 409).json({ error: reason });
+  }
 });

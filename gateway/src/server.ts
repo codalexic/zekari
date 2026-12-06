@@ -10,6 +10,7 @@ import { webhookRoutes } from "./routes/webhooks.js";
 import { demoRoutes } from "./routes/demo.js";
 import { refundRoutes } from "./routes/refunds.js";
 import { approvalRoutes } from "./routes/approvals.js";
+import { verifyRoutes } from "./routes/verify.js";
 
 const app = express();
 app.use(express.json());
@@ -34,6 +35,7 @@ app.use(demoRoutes);
 app.use(refundRoutes);
 app.use(approvalRoutes);
 app.use(redteamRoutes);
+app.use(verifyRoutes);
 
 app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   res.status(err instanceof ZodError ? 400 : err.status ?? 500).json({ error: err.message });

@@ -1,18 +1,24 @@
 import type { BlockCode, Category, EscrowState, Mandate, MandateParams, ProgramError } from "@zekari/shared";
 import { mockVault } from "./mock.js";
+import { createSolanaVault } from "./solana.js";
+
+type PayArgs = {
+  order_id: string;
+  amount: number;
+  category: Category;
+  cart_hash: string;
+  merchant: string;
+  memo: string;
+  ownerSigned: boolean;
+  signed_tx?: string; // base64, the owner signed what buildPay returned (Phantom)
+};
 
 export interface Vault {
   createMandate(p: MandateParams, owner: string): Promise<{ mandate: Mandate; tx: string }>;
   getMandate(): Promise<Mandate | null>;
-  pay(a: {
-    order_id: string;
-    amount: number;
-    category: Category;
-    cart_hash: string;
-    merchant: string;
-    memo: string;
-    ownerSigned: boolean;
-  }): Promise<{ tx: string }>;
+  pay(a: PayArgs): Promise<{ tx: string }>;
+  // real chain only: the pay tx with the owner as a required signer, for Phantom
+  buildPay(a: PayArgs): Promise<{ tx_base64: string }>;
   recordRailSpend(a: { order_id: string; amount: number; category: Category; merchant: string }): Promise<{ tx: string }>;
   voidRailSpend(order_id: string): Promise<{ tx: string }>;
   confirmDelivery(order_id: string): Promise<{ tx: string }>;
@@ -20,6 +26,8 @@ export interface Vault {
   release(order_id: string): Promise<{ tx: string }>;
   revoke(): Promise<{ tx: string }>;
   getEscrow(order_id: string): Promise<{ state: EscrowState; amount: number } | null>;
+  // the Memo text of a tx we sent, or null (mock sigs have none)
+  memoOf(tx: string): Promise<string | null>;
 }
 
 export { VaultError, SHOP_KEYS, REFUND_WINDOW_S, SHIP_DEADLINE_S } from "./errors.js";
@@ -66,8 +74,7 @@ function withTimeout(v: Vault): Vault {
 }
 
 function pick(): Vault {
-  if (process.env.MOCK_CHAIN === "false") throw new Error("MOCK_CHAIN=false needs chain/solana.ts (#10), not built yet");
-  return withTimeout(mockVault);
+  return withTimeout(process.env.MOCK_CHAIN === "false" ? createSolanaVault() : mockVault);
 }
 
 export const vault: Vault = pick();

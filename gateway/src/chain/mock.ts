@@ -74,6 +74,10 @@ const vaultImpl: Vault = {
     return { tx: sig() };
   },
 
+  async buildPay() {
+    throw new Error("Phantom signing needs the real chain, set MOCK_CHAIN=false");
+  },
+
   async recordRailSpend(a) {
     if (escrows.has(a.order_id)) throw new VaultError("WrongState", `WrongState: ${a.order_id} already recorded`);
     const m = check(a, true); // TBC has its own 3-D Secure; the program skips the owner check here too
@@ -122,6 +126,10 @@ const vaultImpl: Vault = {
   async getEscrow(order_id) {
     const e = escrows.get(order_id);
     return e ? { state: e.state, amount: e.amount } : null;
+  },
+
+  async memoOf() {
+    return null;
   },
 };
 

@@ -42,7 +42,9 @@ refundRoutes.post("/refunds", async (req, res) => {
       ({ tx } = await vault.voidRailSpend(order_id));
     }
     order.status = "refunded";
-    audit({ actor: "arbiter", action: "refund", decision: "allow", order_id, reason: "manual: marked damaged", input: { tx } });
+    // solana refunds carry the audit head in a Memo; mock sigs anchor nothing
+    const anchor_tx = order.rail === "solana-escrow" && !tx.startsWith("MOCK_") ? tx : null;
+    audit({ actor: "arbiter", action: "refund", decision: "allow", order_id, reason: `manual: marked damaged tx=${tx}`, input: { tx }, anchor_tx });
     res.json({ order_id, status: order.status, tx });
   } catch (err) {
     const { reason } = toBlock(err);
