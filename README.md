@@ -267,9 +267,9 @@ That starts the web app on `:3000`, the gateway (**Zekari Shield**) on `:4000`, 
 
 Free hosting, mock chain and mock TBC only:
 
-- **Gateway + shops on Render** (`render.yaml`): one free web service; `scripts/start-backend.sh` runs both, keeping shops internal on `:4100`. New → Blueprint → this repo. Optional `ANTHROPIC_API_KEY` (without it the firewall uses rules only and refunds use demo photo verdicts).
-- **Web on Vercel**: import the repo with root directory `web`. Env: `NEXT_PUBLIC_GATEWAY_URL` and `GATEWAY_URL` = the Render URL, `ANTHROPIC_API_KEY` (or `GEMINI_API_KEY`), `NEXT_PUBLIC_MOCK_CHAIN=true`.
-- Render's free tier sleeps after 15 min idle: open `<render-url>/health` a minute before demoing. State and the audit log start fresh after each sleep.
+- **All-in-one on Render** (`render.yaml`): one free web service serves `web`, `gateway`, and `merchants` on a single public URL. `scripts/start-render.sh` runs Next.js on `$PORT` while keeping the gateway (`:4000`) and shops (`:4100`) internal and proxying browser requests via `/gw` (`web/next.config.mjs`). New → Blueprint → this repo, and set `ANTHROPIC_API_KEY` (and/or optional `GEMINI_API_KEY` fallback).
+- **Split Web on Vercel (optional):** import the repo with root directory `web` and set `NEXT_PUBLIC_GATEWAY_URL` + `GATEWAY_URL` to your gateway URL, `ANTHROPIC_API_KEY` (or `GEMINI_API_KEY`), and `NEXT_PUBLIC_MOCK_CHAIN=true`.
+- Render's free tier sleeps after 15 min idle: open `<render-url>/gw/health` a minute before demoing. State and the audit log start fresh after each sleep.
 - The demo controls (`/demo/*`) are open to anyone with the link; it is a sandbox.
 
 ### Demo Controls
