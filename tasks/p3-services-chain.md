@@ -1,4 +1,4 @@
-# P3: services and chain
+# P3 (Khatia): services and chain
 
 You build everything around the money path: the merchant side, the gateway side routes, and then the Solana program. Start with the tasks that don't need P1's code.
 

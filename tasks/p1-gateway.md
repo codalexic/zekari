@@ -1,4 +1,4 @@
-# P1: gateway core
+# P1 (Alex): gateway core
 
 You build the money path: mandate → pay → approval, behind MCP. **Everyone else waits on you**, so merge small pieces early, in the order below.
 

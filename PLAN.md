@@ -104,7 +104,7 @@ Also export `type CartItem = z.infer<typeof CartItem>` and `type Category = z.in
 
 ## 4. Workstreams
 
-Four tracks, owned by three people. **Owners and order: `tasks/p1-gateway.md`, `tasks/p2-web.md`, `tasks/p3-services-chain.md`.** Status lives in those files, not here.
+Four tracks, owned by Alex (P1), Gigi (P2) and Khatia (P3). **Owners and order: `tasks/p1-gateway.md`, `tasks/p2-web.md`, `tasks/p3-services-chain.md`.** Status lives in those files, not here.
 
 ### A. Gateway: mandate, pay, approvals (critical path)
 

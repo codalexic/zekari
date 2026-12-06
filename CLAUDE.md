@@ -28,13 +28,13 @@ Hackathon project: a Georgian shopping agent whose spending is capped by a Solan
 
 ## Team (3 people, 3 agents)
 
-| Who | Owns | Task file |
-|---|---|---|
-| P1 | gateway core: chain/vault, state, mandates, pay, approvals, MCP tools, smoke test | `tasks/p1-gateway.md` |
-| P2 | `web/`: UI, agent loop, demo assets | `tasks/p2-web.md` |
-| P3 | merchants, gateway side routes (TBC, webhooks, classifier, refunds, demo), then `program/` | `tasks/p3-services-chain.md` |
+| Who | Person | Owns | Task file |
+|---|---|---|---|
+| P1 | Alex | gateway core: chain/vault, state, mandates, pay, approvals, MCP tools, smoke test | `tasks/p1-gateway.md` |
+| P2 | Gigi | `web/`: UI, agent loop, demo assets | `tasks/p2-web.md` |
+| P3 | Khatia | merchants, gateway side routes (TBC, webhooks, classifier, refunds, demo), then `program/` | `tasks/p3-services-chain.md` |
 
-**Know who you work for.** `CLAUDE.local.md` (gitignored) says `I am P1`, `P2` or `P3`. If it's missing, ask the human before doing anything.
+**Know who you work for.** `CLAUDE.local.md` (gitignored) says who you work for, e.g. `I am P2 (Gigi)`. If it's missing, ask the human before doing anything.
 
 ### Start of every session
 

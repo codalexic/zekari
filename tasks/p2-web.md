@@ -1,4 +1,4 @@
-# P2: web
+# P2 (Gigi): web
 
 You build everything the judges see: the three-column screen and the agent loop. The demo is judged here, so it has to look finished.
 
