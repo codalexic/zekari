@@ -2,14 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { Mandate } from "@zekari/shared";
-import {
-  CATEGORY_LABELS,
-  explorerTxUrl,
-  formatCountdown,
-  formatLari,
-  isRealSolanaTx,
-  SHOP_META,
-} from "@/lib/format";
+import { explorerTxUrl, formatCountdown, formatLari, isRealSolanaTx, SHOP_META } from "@/lib/format";
+import { useLang } from "@/lib/lang";
 
 export function MandateCard({
   mandate,
@@ -28,6 +22,7 @@ export function MandateCard({
   onRevoke: () => Promise<void>;
   onNewMandate: () => void;
 }) {
+  const { t } = useLang();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -45,8 +40,10 @@ export function MandateCard({
     <div className="space-y-3.5">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <span className="font-mono text-[10px] text-ink/50">მანდატი #{mandate.mandate_id}</span>
-          <h3 className="font-display text-base font-bold text-ink">აქტიური ლიმიტები</h3>
+          <span className="font-mono text-[10px] text-ink/50">
+            {t.mandateCard.mandatePrefix} #{mandate.mandate_id}
+          </span>
+          <h3 className="font-display text-base font-bold text-ink">{t.mandateCard.title}</h3>
         </div>
         <span
           className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -57,13 +54,17 @@ export function MandateCard({
                 : "bg-lime text-ink"
           }`}
         >
-          {mandate.revoked ? "გაუქმებულია" : expired ? "ვადაგასულია" : "აქტიური"}
+          {mandate.revoked
+            ? t.mandateCard.statusRevoked
+            : expired
+              ? t.mandateCard.statusExpired
+              : t.mandateCard.statusActive}
         </span>
       </div>
 
       <div className="rounded-xl border border-ink/15 bg-paper p-3">
         <div className="flex items-baseline justify-between">
-          <span className="text-[11px] font-medium text-ink/60">დარჩენილი ბიუჯეტი</span>
+          <span className="text-[11px] font-medium text-ink/60">{t.mandateCard.remaining}</span>
           <span className="font-display text-xl font-bold tabular-nums text-ink">
             {formatLari(mandate.remaining)}
           </span>
@@ -79,20 +80,24 @@ export function MandateCard({
         </div>
 
         <div className="mt-1.5 flex items-center justify-between text-[11px] tabular-nums text-ink/65">
-          <span>დახარჯული: {formatLari(mandate.spent)}</span>
-          <span>სულ: {formatLari(mandate.max_total)}</span>
+          <span>
+            {t.mandateCard.spent}: {formatLari(mandate.spent)}
+          </span>
+          <span>
+            {t.mandateCard.total}: {formatLari(mandate.max_total)}
+          </span>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2 text-xs">
         <div className="rounded-xl border border-ink/12 bg-paper/70 p-2.5">
-          <span className="block text-[10px] text-ink/55">დადასტურება ზემოთ</span>
+          <span className="block text-[10px] text-ink/55">{t.mandateCard.threshold}</span>
           <span className="mt-0.5 block font-display font-bold tabular-nums text-ink">
             {formatLari(mandate.approval_threshold)}
           </span>
         </div>
         <div className="rounded-xl border border-ink/12 bg-paper/70 p-2.5">
-          <span className="block text-[10px] text-ink/55">მაქს. 1 შეკვეთა</span>
+          <span className="block text-[10px] text-ink/55">{t.mandateCard.perTx}</span>
           <span className="mt-0.5 block font-display font-bold tabular-nums text-ink">
             {formatLari(mandate.max_per_tx)}
           </span>
@@ -100,15 +105,15 @@ export function MandateCard({
       </div>
 
       <div className="flex items-center justify-between rounded-xl border border-ink/12 bg-paper/70 px-3 py-2 text-xs">
-        <span className="text-ink/60">ვადის გასვლამდე</span>
+        <span className="text-ink/60">{t.mandateCard.expiresIn}</span>
         <span className="font-display font-bold tabular-nums text-ink">
-          {expired ? "ამოიწურა" : formatCountdown(expiresMs)}
+          {expired ? t.mandateCard.expiredText : formatCountdown(expiresMs)}
         </span>
       </div>
 
       <div>
         <span className="text-[10px] font-semibold uppercase tracking-wide text-ink/50">
-          კატეგორიები
+          {t.mandateCard.categories}
         </span>
         <div className="mt-1 flex flex-wrap gap-1.5">
           {mandate.categories.map((cat) => (
@@ -116,7 +121,7 @@ export function MandateCard({
               key={cat}
               className="rounded-md bg-ink px-2 py-0.5 text-[11px] font-medium text-lime"
             >
-              {CATEGORY_LABELS[cat]}
+              {t.categories[cat]}
             </span>
           ))}
         </div>
@@ -124,7 +129,7 @@ export function MandateCard({
 
       <div>
         <span className="text-[10px] font-semibold uppercase tracking-wide text-ink/50">
-          მაღაზიები
+          {t.mandateCard.shops}
         </span>
         <div className="mt-1 flex flex-wrap gap-1.5">
           {mandate.shops.map((shop) => (
@@ -132,7 +137,7 @@ export function MandateCard({
               key={shop}
               className="rounded-md border border-ink/15 bg-paper px-2 py-0.5 text-[11px] font-medium text-ink"
             >
-              {SHOP_META[shop].name} · {SHOP_META[shop].railLabel}
+              {t.shops[shop]} · {SHOP_META[shop].railLabel}
             </span>
           ))}
         </div>
@@ -145,12 +150,12 @@ export function MandateCard({
         </span>
         {phantomSignature && (
           <span className="mt-1 inline-block rounded bg-lime/60 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
-            Phantom ხელმოწერა ✓ ({phantomSignature.slice(0, 10)}…)
+            {t.mandateCard.phantomSigned} ({phantomSignature.slice(0, 10)}…)
           </span>
         )}
         {mandateTx && (
           <span className="mt-1.5 flex items-center justify-between gap-2 border-t border-ink/10 pt-1.5 font-mono text-[10px]">
-            <span className="text-ink/50">ტრანზაქცია:</span>
+            <span className="text-ink/50">{t.mandateCard.txLabel}</span>
             {isRealSolanaTx(mandateTx) ? (
               <a
                 href={explorerTxUrl(mandateTx)}
@@ -158,7 +163,7 @@ export function MandateCard({
                 rel="noreferrer"
                 className="rounded bg-ink px-1.5 py-0.5 text-lime hover:opacity-85"
               >
-                Solana Explorer ↗
+                {t.mandateCard.explorer}
               </a>
             ) : (
               <span className="rounded bg-white px-1.5 py-0.5 text-ink/65">{mandateTx}</span>
@@ -179,7 +184,7 @@ export function MandateCard({
           onClick={onNewMandate}
           className="w-full rounded-xl bg-ink px-4 py-2 font-display text-xs font-bold text-lime transition hover:bg-ink/90"
         >
-          ახალი მანდატის შექმნა
+          {t.mandateCard.newMandate}
         </button>
       ) : (
         <button
@@ -188,7 +193,7 @@ export function MandateCard({
           onClick={onRevoke}
           className="w-full rounded-xl border border-danger/50 bg-white px-4 py-2 font-display text-xs font-bold text-danger transition hover:bg-danger hover:text-white disabled:opacity-50"
         >
-          {revoking ? "უქმდება..." : "მანდატის გაუქმება (Revoke)"}
+          {revoking ? t.mandateCard.revoking : t.mandateCard.revoke}
         </button>
       )}
     </div>

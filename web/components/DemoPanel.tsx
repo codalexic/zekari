@@ -12,7 +12,8 @@ import {
   triggerCourier,
   type DemoSettings,
 } from "@/lib/api";
-import { BLOCK_EXPLANATIONS, formatLari } from "@/lib/format";
+import { formatLari } from "@/lib/format";
+import { useLang } from "@/lib/lang";
 
 export function DemoPanel({
   open,
@@ -31,6 +32,7 @@ export function DemoPanel({
   onResetDone: () => void;
   onRefreshState: () => void;
 }) {
+  const { t } = useLang();
   const [selectedOrderId, setSelectedOrderId] = useState<string>("");
   const [busy, setBusy] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -54,7 +56,7 @@ export function DemoPanel({
     } catch (err) {
       setFeedback({
         kind: "err",
-        text: err instanceof Error ? err.message : "დემო ოპერაცია ვერ შესრულდა",
+        text: err instanceof Error ? err.message : "Error",
       });
     } finally {
       setBusy(null);
@@ -68,7 +70,7 @@ export function DemoPanel({
           <span className="rounded bg-lime px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">
             D
           </span>
-          <h3 className="font-display text-sm font-bold text-paper">დემო მართვის პანელი</h3>
+          <h3 className="font-display text-sm font-bold text-paper">{t.demo.title}</h3>
         </div>
         <button
           type="button"
@@ -88,9 +90,7 @@ export function DemoPanel({
               run("shield", async () => {
                 const next = await demoSetShield(!settings.shield);
                 onSettingsChange(next);
-                return next.shield
-                  ? "Zekari Shield ჩართულია"
-                  : "Zekari Shield გამორთულია — ახლა მხოლოდ პროგრამა იცავს";
+                return next.shield ? t.demo.shieldOnMsg : t.demo.shieldOffMsg;
               })
             }
             className={`rounded-xl border px-3 py-2 font-display font-bold transition ${
@@ -109,7 +109,7 @@ export function DemoPanel({
               run("decline", async () => {
                 const next = await demoDeclineNext();
                 onSettingsChange(next);
-                return "შემდეგი TBC გადახდა უარყოფილი იქნება";
+                return t.demo.declineDoneMsg;
               })
             }
             className={`rounded-xl border px-3 py-2 font-display font-bold transition ${
@@ -118,7 +118,7 @@ export function DemoPanel({
                 : "border-paper/25 bg-paper/10 text-paper hover:bg-paper/20"
             }`}
           >
-            {settings.declineNextTbc ? "TBC უარი მზადაა" : "TBC უარი (შემდეგი)"}
+            {settings.declineNextTbc ? t.demo.declineReady : t.demo.declineBtn}
           </button>
         </div>
 
@@ -129,20 +129,20 @@ export function DemoPanel({
             run("hijack", async () => {
               const res = await demoHijack(activeOrderId || undefined);
               if (!res.ok) {
-                const exp = BLOCK_EXPLANATIONS[res.blocked.code];
-                return `დაბლოკა (${res.blocked.code}): ${exp?.title ?? res.blocked.reason}`;
+                const exp = t.blocks[res.blocked.code];
+                return `${res.blocked.code}: ${exp?.title ?? res.blocked.reason}`;
               }
-              return `გადახდა გავიდა: ${JSON.stringify(res.data)}`;
+              return JSON.stringify(res.data);
             })
           }
           className="w-full rounded-xl border border-danger/80 bg-danger/20 px-3 py-2 font-display font-bold text-paper transition hover:bg-danger"
         >
-          {busy === "hijack" ? "გაშვება..." : "გატაცების სიმულაცია (Hijack → attacker wallet)"}
+          {busy === "hijack" ? t.demo.hijackRunning : t.demo.hijackBtn}
         </button>
 
         <div className="space-y-2 rounded-xl border border-paper/15 bg-paper/5 p-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-paper/70">შეკვეთის ქმედებები</span>
+            <span className="text-[11px] font-semibold text-paper/70">{t.demo.orderActions}</span>
             {orders.length > 0 ? (
               <select
                 value={activeOrderId}
@@ -156,7 +156,7 @@ export function DemoPanel({
                 ))}
               </select>
             ) : (
-              <span className="text-[10px] text-paper/45">შეკვეთა არ არის</span>
+              <span className="text-[10px] text-paper/45">{t.demo.noOrder}</span>
             )}
           </div>
 
@@ -167,12 +167,12 @@ export function DemoPanel({
               onClick={() =>
                 run("shipped", async () => {
                   const r = await triggerCourier(activeOrderId, "shipped");
-                  return `შეკვეთა #${r.order_id}: გაგზავნილია`;
+                  return `#${r.order_id}: ${t.orderStatus.shipped}`;
                 })
               }
               className="rounded-lg border border-paper/20 bg-paper/10 px-2 py-1.5 font-medium hover:bg-paper/20 disabled:opacity-35"
             >
-              კურიერი: გაგზავნა
+              {t.demo.shippedBtn}
             </button>
             <button
               type="button"
@@ -180,12 +180,12 @@ export function DemoPanel({
               onClick={() =>
                 run("delivered", async () => {
                   const r = await triggerCourier(activeOrderId, "delivered");
-                  return `შეკვეთა #${r.order_id}: მიწოდებულია`;
+                  return `#${r.order_id}: ${t.orderStatus.delivered}`;
                 })
               }
               className="rounded-lg border border-paper/20 bg-paper/10 px-2 py-1.5 font-medium hover:bg-paper/20 disabled:opacity-35"
             >
-              კურიერი: მიწოდება
+              {t.demo.deliveredBtn}
             </button>
             <button
               type="button"
@@ -193,12 +193,12 @@ export function DemoPanel({
               onClick={() =>
                 run("damaged", async () => {
                   const r = await requestManualRefund(activeOrderId);
-                  return `შეკვეთა #${r.order_id}: ${r.status}`;
+                  return `#${r.order_id}: ${t.orderStatus[r.status] || r.status}`;
                 })
               }
               className="rounded-lg border border-paper/20 bg-paper/10 px-2 py-1.5 font-medium hover:bg-paper/20 disabled:opacity-35"
             >
-              დაზიანებულად მონიშვნა
+              {t.demo.damagedBtn}
             </button>
             <button
               type="button"
@@ -206,12 +206,12 @@ export function DemoPanel({
               onClick={() =>
                 run("noship", async () => {
                   const r = await demoNoShip(activeOrderId);
-                  return `შეკვეთა #${r.order_id}: კურიერი გაუქმდა`;
+                  return `#${r.order_id}: ${r.courier}`;
                 })
               }
               className="rounded-lg border border-paper/20 bg-paper/10 px-2 py-1.5 font-medium hover:bg-paper/20 disabled:opacity-35"
             >
-              არ გამოგზავნა
+              {t.demo.noShipBtn}
             </button>
           </div>
         </div>
@@ -224,20 +224,18 @@ export function DemoPanel({
               const next = await demoReset();
               onSettingsChange(next);
               onResetDone();
-              return "სისტემა განულდა (აუდიტის ჯაჭვი შენარჩუნებულია)";
+              return t.demo.resetDoneMsg;
             })
           }
           className="w-full rounded-xl border border-paper/25 bg-paper/10 px-3 py-2 font-display font-bold text-paper transition hover:border-lime hover:text-lime disabled:opacity-50"
         >
-          {busy === "reset" ? "ნულდება..." : "დემოს განულება (Reset)"}
+          {busy === "reset" ? t.demo.resetting : t.demo.resetBtn}
         </button>
 
         {feedback && (
           <div
             className={`rounded-lg px-2.5 py-2 text-[11px] leading-snug ${
-              feedback.kind === "ok"
-                ? "bg-lime/20 text-lime"
-                : "bg-danger/25 text-white"
+              feedback.kind === "ok" ? "bg-lime/20 text-lime" : "bg-danger/25 text-white"
             }`}
           >
             {feedback.text}

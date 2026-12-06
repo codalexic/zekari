@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { CartMandate, Mandate, Order, SafeProduct, ToolResult } from "@zekari/shared";
-import { BLOCK_EXPLANATIONS, TOOL_LABELS } from "@/lib/format";
+import type { BlockCode, CartMandate, Mandate, Order, SafeProduct, ToolResult } from "@zekari/shared";
+import { useLang } from "@/lib/lang";
 import { PlanChecklist, type PlanStep } from "./PlanChecklist";
 import { PickCard, ProductCard } from "./ProductCard";
 
@@ -24,11 +24,6 @@ export type ChatTurn = {
   error?: string;
   stopped?: boolean;
 };
-
-const QUICK_PROMPTS = [
-  "მჭირდება ლეპტოპი პროგრამირებისთვის, i7, 16GB, 1TB, და ლეპტოპის ჩანთა.",
-  "ზამთრის ქურთუკიც მინდა",
-];
 
 export function Chat({
   turns,
@@ -53,6 +48,7 @@ export function Chat({
   onStop: () => void;
   onOpenOrder: (orderId: string) => void;
 }) {
+  const { t } = useLang();
   const [input, setInput] = useState("");
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -72,21 +68,17 @@ export function Chat({
     <section className="flex h-full min-h-[520px] flex-col rounded-2xl border border-ink/15 bg-white shadow-sm lg:min-h-0">
       <div className="flex items-center justify-between border-b border-ink/10 px-4 py-3">
         <div>
-          <h2 className="font-display text-sm font-bold tracking-tight text-ink">
-            სავაჭრო აგენტი
-          </h2>
-          <p className="text-[11px] text-ink/55">
-            Claude Sonnet 5.5 · მხოლოდ Zekari Shield MCP-ის გავლით
-          </p>
+          <h2 className="font-display text-sm font-bold tracking-tight text-ink">{t.chat.title}</h2>
+          <p className="text-[11px] text-ink/55">{t.chat.subtitle}</p>
         </div>
         {streaming ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-lime px-2.5 py-1 text-[11px] font-semibold text-ink">
             <span className="h-1.5 w-1.5 animate-ping rounded-full bg-ink" />
-            მუშაობს...
+            {t.chat.working}
           </span>
         ) : (
           <span className="rounded-full border border-ink/15 bg-paper px-2.5 py-1 text-[11px] font-medium text-ink/70">
-            მზადაა
+            {t.chat.ready}
           </span>
         )}
       </div>
@@ -103,17 +95,13 @@ export function Chat({
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ink font-display text-lg font-bold text-lime">
               Z
             </div>
-            <h3 className="mt-3 font-display text-base font-bold text-ink">
-              უთხარი აგენტს რა იყიდოს
-            </h3>
+            <h3 className="mt-3 font-display text-base font-bold text-ink">{t.chat.emptyTitle}</h3>
             <p className="mt-1 max-w-sm text-xs leading-relaxed text-ink/60">
-              {mandate
-                ? "აგენტი შეადარებს TechHub-სა და Saxli-ს, შეამოწმებს ლიმიტებს და საჭიროებისას მოგთხოვს დადასტურებას."
-                : "ჯერ მარცხენა პანელში მოაწერე ხელი მანდატს, შემდეგ მისწერე აგენტს სასურველი ნივთი."}
+              {mandate ? t.chat.emptyWithMandate : t.chat.emptyNoMandate}
             </p>
 
             <div className="mt-5 flex w-full max-w-md flex-col gap-2">
-              {QUICK_PROMPTS.map((prompt) => (
+              {t.chat.quickPrompts.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
@@ -147,7 +135,7 @@ export function Chat({
               !turn.error;
 
             const blockedCalls = (turn.toolCalls ?? []).filter(
-              (tc): tc is ChatToolCall & { result: { ok: false; blocked: { code: keyof typeof BLOCK_EXPLANATIONS; reason: string } } } =>
+              (tc): tc is ChatToolCall & { result: { ok: false; blocked: { code: BlockCode; reason: string } } } =>
                 Boolean(tc.result && !tc.result.ok),
             );
 
@@ -160,17 +148,17 @@ export function Chat({
                       <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink [animation-delay:-0.1s]" />
                       <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink" />
                     </span>
-                    <span>აგენტი ფიქრობს და ამოწმებს მანდატს...</span>
+                    <span>{t.chat.thinking}</span>
                   </div>
                 )}
 
                 {turn.toolCalls && turn.toolCalls.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {turn.toolCalls.map((tc) => {
-                      const label = TOOL_LABELS[tc.name] || tc.name;
+                      const label = t.tools[tc.name] || tc.name;
                       const pending = !tc.result && !tc.cancelled;
                       const blocked = tc.result && !tc.result.ok ? tc.result.blocked : null;
-                      const explained = blocked ? BLOCK_EXPLANATIONS[blocked.code] : null;
+                      const explained = blocked ? t.blocks[blocked.code] : null;
                       return (
                         <div
                           key={tc.id}
@@ -201,7 +189,7 @@ export function Chat({
                             }`}
                           />
                           <span>{label}</span>
-                          {tc.cancelled && <span>· შეწყდა</span>}
+                          {tc.cancelled && <span>· {t.chat.cancelled}</span>}
                           {blocked && (
                             <span className="font-semibold">
                               · {explained ? explained.title : blocked.code}
@@ -217,7 +205,7 @@ export function Chat({
                   <div className="space-y-1.5">
                     {blockedCalls.map((tc) => {
                       const { code, reason } = tc.result.blocked;
-                      const explained = BLOCK_EXPLANATIONS[code];
+                      const explained = t.blocks[code];
                       const isApproval = code === "NEEDS_APPROVAL";
                       return (
                         <div
@@ -229,7 +217,11 @@ export function Chat({
                           }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <span className={`font-display font-bold ${isApproval ? "text-ink" : "text-danger"}`}>
+                            <span
+                              className={`font-display font-bold ${
+                                isApproval ? "text-ink" : "text-danger"
+                              }`}
+                            >
                               {explained.title}
                             </span>
                             <span className="rounded bg-ink/10 px-1.5 py-0.5 font-mono text-[10px] text-ink/75">
@@ -241,7 +233,7 @@ export function Chat({
                           </p>
                           {code === "PAYMENT_DECLINED" && (
                             <p className="mt-1 text-[11px] font-medium text-ink/80">
-                              ბიუჯეტი ავტომატურად დაბრუნდა — აგენტი ალტერნატიულ მაღაზიას სცდის.
+                              {t.chat.tbcRecovery}
                             </p>
                           )}
                           {reason && (
@@ -285,7 +277,7 @@ export function Chat({
 
                 {turn.stopped && (
                   <div className="rounded-xl border border-ink/15 bg-paper px-3 py-2 text-xs text-ink/65">
-                    პასუხი მომხმარებლის მიერ შეჩერდა.
+                    {t.chat.stoppedNotice}
                   </div>
                 )}
 
@@ -298,7 +290,7 @@ export function Chat({
                         onClick={onRetryLast}
                         className="shrink-0 rounded-lg border border-danger/40 bg-white px-2.5 py-1 font-display text-[11px] font-bold text-danger transition hover:bg-danger hover:text-white"
                       >
-                        ხელახლა ცდა
+                        {t.chat.retry}
                       </button>
                     )}
                   </div>
@@ -317,7 +309,7 @@ export function Chat({
                 onClick={onRetryLast}
                 className="shrink-0 rounded-lg border border-danger/40 bg-white px-2.5 py-1 font-display text-[11px] font-bold text-danger transition hover:bg-danger hover:text-white"
               >
-                ხელახლა ცდა
+                {t.chat.retry}
               </button>
             )}
           </div>
@@ -328,9 +320,7 @@ export function Chat({
 
       <form onSubmit={submit} className="border-t border-ink/10 p-3">
         {!mandate && (
-          <p className="mb-2 text-[11px] font-medium text-warning">
-            რჩევა: მანდატი ჯერ არ არის გააქტიურებული — შექმენი მარცხენა პანელში.
-          </p>
+          <p className="mb-2 text-[11px] font-medium text-warning">{t.chat.noMandateHint}</p>
         )}
         <div className="flex items-end gap-2">
           <textarea
@@ -344,7 +334,7 @@ export function Chat({
             }}
             rows={2}
             disabled={streaming}
-            placeholder="მაგ: მჭირდება ლეპტოპი პროგრამირებისთვის, i7, 16GB, 1TB..."
+            placeholder={t.chat.placeholder}
             className="flex-1 resize-none rounded-xl border border-ink/20 bg-paper px-3 py-2 text-sm text-ink placeholder:text-ink/40 focus:border-ink focus:bg-white focus:outline-none disabled:opacity-60"
           />
           {streaming ? (
@@ -353,7 +343,7 @@ export function Chat({
               onClick={onStop}
               className="h-10 shrink-0 rounded-xl border border-danger bg-danger px-4 font-display text-xs font-bold text-white transition hover:opacity-90"
             >
-              შეჩერება
+              {t.chat.stop}
             </button>
           ) : (
             <button
@@ -361,7 +351,7 @@ export function Chat({
               disabled={!input.trim()}
               className="h-10 shrink-0 rounded-xl bg-ink px-4 font-display text-xs font-bold text-lime transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              გაგზავნა
+              {t.chat.send}
             </button>
           )}
         </div>

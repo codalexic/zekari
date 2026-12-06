@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
+import { LangProvider } from "@/lib/lang";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -23,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ka" className={`${spaceGrotesk.variable} ${inter.variable}`}>
       <body className="min-h-screen bg-paper font-sans text-ink antialiased selection:bg-lime selection:text-ink">
-        {children}
+        <LangProvider>{children}</LangProvider>
       </body>
     </html>
   );

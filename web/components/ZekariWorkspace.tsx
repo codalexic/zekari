@@ -23,7 +23,8 @@ import {
   type AgentMessageParam,
   type DemoSettings,
 } from "@/lib/api";
-import { extractTxSig, formatLari, ORDER_STATUS_LABELS, SHOP_META } from "@/lib/format";
+import { extractTxSig, formatLari } from "@/lib/format";
+import { useLang } from "@/lib/lang";
 import { signApprovalTransaction, signMandateIntent } from "@/lib/phantom";
 import { ApprovalModal } from "./ApprovalModal";
 import { Chat, type ChatTurn } from "./Chat";
@@ -69,6 +70,7 @@ function isCartMandate(v: unknown): v is CartMandate {
 }
 
 export function ZekariWorkspace() {
+  const { t } = useLang();
   // Mandate state
   const [mandate, setMandate] = useState<Mandate | null>(null);
   const [mandateTx, setMandateTx] = useState<string | null>(null);
@@ -343,16 +345,16 @@ export function ZekariWorkspace() {
     try {
       let signedTx: string | undefined;
       if (approve && usePhantom) {
-        setApprovalStatusText("1/3 ტრანზაქცია იქმნება gateway-ზე...");
+        setApprovalStatusText(t.approval.stepBuild);
         const built = await buildApprovalTx(approvalId);
-        setApprovalStatusText("2/3 დაადასტურე ხელმოწერა Phantom-ში...");
+        setApprovalStatusText(t.approval.stepSign);
         signedTx = await signApprovalTransaction(built.tx);
-        setApprovalStatusText("3/3 იგზავნება Solana Devnet-ზე...");
+        setApprovalStatusText(t.approval.stepSubmit);
       }
       await decideApproval(approvalId, approve, signedTx);
       await Promise.all([refreshApprovals(), refreshMandate()]);
     } catch (err) {
-      setApprovalError(err instanceof Error ? err.message : "გადაწყვეტილების გაგზავნა ვერ მოხერხდა");
+      setApprovalError(err instanceof Error ? err.message : t.approval.decisionError);
     } finally {
       setApprovalBusy(false);
       setApprovalStatusText(null);
@@ -638,7 +640,7 @@ export function ZekariWorkspace() {
             ) : mandateError ? (
               <div className="space-y-3">
                 <div className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-xs text-danger">
-                  gateway-თან კავშირი ვერ მოხერხდა: {mandateError}
+                  {t.leftPanel.gatewayErrorPrefix} {mandateError}
                 </div>
                 <button
                   type="button"
@@ -648,7 +650,7 @@ export function ZekariWorkspace() {
                   }}
                   className="w-full rounded-xl border border-ink bg-white px-3 py-2 text-xs font-bold text-ink hover:bg-lime/40"
                 >
-                  ხელახლა ცდა
+                  {t.leftPanel.retry}
                 </button>
               </div>
             ) : mandate && !showCreateForm ? (
@@ -674,13 +676,13 @@ export function ZekariWorkspace() {
           <section className="rounded-2xl border border-ink/15 bg-white p-3.5 shadow-sm">
             <div className="mb-2 flex items-center justify-between">
               <h3 className="font-display text-xs font-bold uppercase tracking-wide text-ink/70">
-                ბოლო შეკვეთები
+                {t.leftPanel.recentOrders}
               </h3>
               <span className="font-mono text-[10px] text-ink/45">{ordersList.length}</span>
             </div>
             {ordersList.length === 0 ? (
               <p className="rounded-xl border border-dashed border-ink/15 bg-paper/60 px-3 py-2.5 text-[11px] leading-relaxed text-ink/55">
-                შეკვეთები ჯერ არ არის — აგენტის მიერ შექმნილი შეკვეთები აქ გამოჩნდება.
+                {t.leftPanel.ordersEmpty}
               </p>
             ) : (
               <div className="space-y-1.5">
@@ -693,10 +695,10 @@ export function ZekariWorkspace() {
                   >
                     <div>
                       <span className="font-semibold text-ink">
-                        {SHOP_META[order.shop].name} #{order.order_id}
+                        {t.shops[order.shop]} #{order.order_id}
                       </span>
                       <span className="block text-[10px] text-ink/55">
-                        {ORDER_STATUS_LABELS[order.status]}
+                        {t.orderStatus[order.status]}
                       </span>
                     </div>
                     <span className="font-display font-bold tabular-nums text-ink">

@@ -1,16 +1,11 @@
 "use client";
 
 import type { CartMandate, Order, SafeProduct } from "@zekari/shared";
-import {
-  CATEGORY_LABELS,
-  explorerTxUrl,
-  formatLari,
-  isRealSolanaTx,
-  ORDER_STATUS_LABELS,
-  SHOP_META,
-} from "@/lib/format";
+import { explorerTxUrl, formatLari, isRealSolanaTx, SHOP_META } from "@/lib/format";
+import { useLang } from "@/lib/lang";
 
 export function ProductCard({ product }: { product: SafeProduct }) {
+  const { t } = useLang();
   const shop = SHOP_META[product.shop];
   const quarantined = product.quarantined;
 
@@ -31,15 +26,15 @@ export function ProductCard({ product }: { product: SafeProduct }) {
           loading="lazy"
         />
         <span className="absolute left-2 top-2 rounded-md bg-ink/90 px-2 py-0.5 text-[10px] font-medium text-paper">
-          {shop.name} · {shop.railLabel}
+          {t.shops[product.shop]} · {shop.railLabel}
         </span>
         {quarantined ? (
           <span className="absolute bottom-2 left-2 right-2 rounded-md bg-danger px-2 py-1 text-center text-[11px] font-semibold text-white shadow-sm">
-            Zekari Shield-მა დაბლოკა
+            {t.product.blockedBadge}
           </span>
         ) : !product.in_stock ? (
           <span className="absolute right-2 top-2 rounded-md bg-ink/70 px-1.5 py-0.5 text-[10px] text-white">
-            არ არის მარაგში
+            {t.product.outOfStock}
           </span>
         ) : null}
       </div>
@@ -54,14 +49,14 @@ export function ProductCard({ product }: { product: SafeProduct }) {
 
         <div className="mt-1 flex items-center gap-1.5 text-[10px] text-ink/55">
           <span className="rounded bg-paper px-1.5 py-0.5 font-medium text-ink/75">
-            {CATEGORY_LABELS[product.category]}
+            {t.categories[product.category]}
           </span>
           <span className="font-mono text-ink/45">{product.id}</span>
         </div>
 
         {quarantined ? (
           <p className="mt-1.5 rounded-md bg-danger/10 px-2 py-1 text-[11px] leading-snug text-danger">
-            კარანტინი: {product.quarantine_reason || "აღმოჩენილია საეჭვო ინსტრუქცია"}
+            {t.product.quarantinePrefix} {product.quarantine_reason || t.product.quarantineFallback}
           </p>
         ) : (
           <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-ink/65">
@@ -94,6 +89,7 @@ export function PickCard({
   order?: Order;
   onOpenOrder: (orderId: string) => void;
 }) {
+  const { t } = useLang();
   const shop = SHOP_META[cart.shop];
   const status = order?.status ?? "created";
 
@@ -102,21 +98,21 @@ export function PickCard({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded bg-ink px-1.5 py-0.5 font-display text-[10px] font-bold uppercase text-lime">
-            არჩევანი
+            {t.product.pickBadge}
           </span>
-          <span className="text-xs font-semibold text-ink">{shop.name}</span>
+          <span className="text-xs font-semibold text-ink">{t.shops[cart.shop]}</span>
           <span className="text-[11px] text-ink/55">{shop.railLabel}</span>
           <span
             className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
               STATUS_BADGE[status] ?? STATUS_BADGE.created
             }`}
           >
-            {ORDER_STATUS_LABELS[status]}
+            {t.orderStatus[status]}
           </span>
         </div>
 
         <p className="mt-1 font-mono text-[11px] text-ink/60">
-          შეკვეთა #{cart.order_id} · {cart.items.map((i) => `${i.sku} ×${i.qty}`).join(", ")}
+          {t.product.orderPrefix} #{cart.order_id} · {cart.items.map((i) => `${i.sku} ×${i.qty}`).join(", ")}
         </p>
       </div>
 
@@ -131,7 +127,7 @@ export function PickCard({
             rel="noreferrer"
             className="rounded-lg bg-ink px-2 py-1.5 font-mono text-[10px] font-semibold text-lime transition hover:opacity-85"
           >
-            Explorer ↗
+            {t.product.explorerShort}
           </a>
         )}
         <button
@@ -139,7 +135,7 @@ export function PickCard({
           onClick={() => onOpenOrder(cart.order_id)}
           className="rounded-lg border border-ink/20 bg-white px-2.5 py-1.5 text-xs font-medium text-ink transition hover:border-ink hover:bg-lime/40"
         >
-          დეტალები
+          {t.product.details}
         </button>
       </div>
     </div>
