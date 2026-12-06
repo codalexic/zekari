@@ -1,3 +1,4 @@
+import "./env.js";
 import express from "express";
 import { ZodError } from "zod";
 import { PORTS } from "@probo/shared";
