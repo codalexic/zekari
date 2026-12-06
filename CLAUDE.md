@@ -8,7 +8,7 @@ Hackathon project: a Georgian shopping agent whose spending is capped by a Solan
 - `gateway/` (4000): Probo Shield. MCP server, mandate checks, signer, audit log, TBC mock.
 - `merchants/` (4100): the two shops. UCP REST, 402 checkout, courier timer.
 - `web/` (3000): Next.js UI, agent loop, refunds.
-- `program/`: probo_vault, Anchor.
+- `program/`: probo_vault, Anchor, built and deployed in Solana Playground (browser), source + IDL committed here.
 
 ## Rules
 

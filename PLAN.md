@@ -2,7 +2,15 @@
 
 How we finish Probo. SPEC.md says *what* to build; this file says *in what order, who, and how we know it's done*. Update the checkboxes as you go.
 
-Rule of thumb for today: **the MOCK_CHAIN demo working end to end beats a half-working devnet demo.** Devnet is a parallel track with a hard go/no-go checkpoint (see §5).
+**Team decision: the product comes first.** We build a finished, working product. The video, slides and submission come after it, from a product that already works (§11).
+
+How we get there, in three gates (§5):
+
+1. **Gate 1, MVP on mock chain.** The whole demo (§6) runs in the browser with `MOCK_CHAIN=true`.
+2. **Gate 2, real product.** Real Solana devnet program, Phantom co-sign, Haiku classifier, vision refunds, every failure path handled.
+3. **Gate 3, depth.** Win-layer features (§10) a judge can see in seconds.
+
+`MOCK_CHAIN=true` stays working at every gate, as the fallback.
 
 ---
 
@@ -156,7 +164,12 @@ export class VaultError extends Error { constructor(public code: ProgramError, m
 - [ ] `wait_for_approval(approval_id)`: **wait at most 45 s per call, then return `{ ok: true, data: { status: "pending" } }`**; the prompt tells the agent to call again. The MCP TS client's default request timeout is 60 s, so a single 5-minute call would die. The approval itself expires after 5 min (APPROVAL_REJECTED "timed out"). Approved → the payment already ran at decision time; return its result.
 - [ ] `track_order(order_id)`: Order + `vault.getEscrow`.
 
-**A5. TBC mock rail**: `gateway/src/rails/tbc.ts`. `charge({ order_id, amount })` waits 600 ms, declines if `settings.declineNextTbc` (then resets the flag), else approves with a fake `TBC-xxxx` reference. `// MOCK:` + README line.
+**A5. TBC mock rail**: `gateway/src/rails/tbc.ts`. The original spec requires four things: **approve, decline, callback, refund**.
+
+- `charge({ order_id, amount })` waits 600 ms, declines if `settings.declineNextTbc` (then resets the flag), else approves with a fake `TBC-xxxx` reference.
+- **Callback:** after `charge`, the mock bank also POSTs `GATEWAY_URL/webhooks/tbc { order_id, status, ref }` like a real bank would. The gateway audits it as actor `merchant`/`info`. The `pay` result is still decided by `charge()`'s return value; the callback is the async confirmation.
+- `refund({ order_id })` approves and calls back with `status: "refunded"`.
+- `// MOCK:` + README line.
 
 **A6. Approvals**: `gateway/src/routes/approvals.ts`
 
@@ -227,7 +240,7 @@ Done when (B): the demo script (§6) runs from the browser in MOCK_CHAIN mode.
 
 ### C. Program: `probo_vault` (Anchor, devnet)
 
-Anchor doesn't build natively on Windows: build in WSL2 or on a Mac/Linux teammate's machine. Don't upgrade toolchains today; use whatever Anchor/Solana CLI versions already work.
+**Build it in Solana Playground** (beta.solpg.io): a browser IDE with a built-in devnet wallet, airdrop and one-click deploy. No local Rust/Anchor install, so Windows is not a problem. Commit the source to `program/programs/probo_vault/src/lib.rs` and the exported IDL to `program/idl/probo_vault.json`, and write the program ID into `.env`. Fallback if Anchor deploy fails: SPL delegation + gateway-only checks (say so in README).
 
 - [ ] **C1. Accounts.** `Mandate` (fields per SPEC + `bump`), PDA `["mandate", owner, id.to_le_bytes()]`; vault = ATA of the mandate PDA for the mGEL mint. `Escrow` { mandate, order_id, merchant, amount, category, cart_hash [u8;32], state, delivered_at, bump }, PDA `["escrow", mandate, order_id.to_le_bytes()]`. `RailSpend` can reuse `Escrow` with states RailRecorded/RailVoided and no tokens.
 - [ ] **C2. Shared check fn** used by `pay` and `record_rail_spend`, same order as the mock: revoked → expired → merchant in `merchants` → category bit in `categories` → `amount ≤ max_per_tx` → `spent + amount ≤ max_total` → `amount > approval_threshold` requires the owner as signer (optional signer account).
@@ -263,24 +276,25 @@ Done when (C): `MOCK_CHAIN=false pnpm dev` runs the smoke script against devnet.
 
 ---
 
-## 5. Order and cut lines
+## 5. Gates and order
 
-| Priority | What | Checkpoint |
+| Gate | What | Done when |
 |---|---|---|
-| **P0** | §2 fixes, §3 contracts, A1–A7, A9–A10, B1–B4 (mock approval), D1 | Whole demo (§6) runs in the browser with `MOCK_CHAIN=true` |
-| **P1** | A8 Haiku classifier, D2 vision refunds, D3 photos, UI polish, rehearsal ×3 | Demo runs twice in a row without a manual fix |
-| **P2** | C1–C6 devnet, B5 Phantom approval | Smoke script green on devnet |
+| **1. MVP (mock chain)** | A1–A7, A9–A10, B1–B4 (mock approval), D1, A5 | The whole demo (§6) runs in the browser with `MOCK_CHAIN=true`; `pnpm smoke` green |
+| **2. Real product** | C1–C6 devnet (Playground), B5 Phantom co-sign, A8 Haiku, D2 vision, D3 photos, E1 failure paths (§10), Georgian UI | `MOCK_CHAIN=false`: the demo runs on devnet with Explorer links and a real Phantom co-sign; twice in a row without a manual fix |
+| **3. Depth** | Win layer W1–W6 (§10), in that order | Each feature works from the UI and is in the README |
 
-- **C runs in parallel from the start**, but the demo switches to devnet only if the smoke script is green on devnet **at least 2 hours before judging**. Otherwise we demo MOCK_CHAIN and show the program code and test output.
-- If time is short, cut in this order: Phantom co-sign (use DEMO_OWNER) → Haiku classifier (regex alone already catches all three tricks) → vision (use "mark damaged") → devnet. **Never cut:** audit feed, Shield quarantine, mandate checks, approval modal.
+- **Khatia starts the program (C) right after her Gate 1 tasks**, in parallel with everyone else. Playground makes it fast.
+- Don't start Gate 3 work until Gate 2 is green; a finished Gate 2 beats a half-built Gate 3. If devnet keeps failing, Gate 2 is green without it, and the README says so.
+- If something has to go, cut in this order: W6 → W5 → W4 → Phantom co-sign (DEMO_OWNER) → vision ("mark damaged") → Haiku (regex alone already catches all three tricks). **Never cut:** audit feed, Shield quarantine, mandate checks, approval modal, the TBC decline, MOCK_CHAIN fallback.
 
 Integration checkpoints (whole team, 10 minutes each):
 
-1. After §3: everyone has pulled the shared contracts.
-2. When A4 lands: B points the agent at the real gateway (until then B can stub MCP responses).
-3. When P0 is done: first full run, then fix the list.
-4. Devnet go/no-go.
-5. Feature freeze, then rehearsal only.
+1. When A1/A2 land: P3 starts the gateway side routes.
+2. When A4 lands: P2 points the agent at the real pay path.
+3. Gate 1: first full run in the browser, then fix the list.
+4. Gate 2: switch `.env` to devnet, full run.
+5. Product freeze, then rehearsal and the video (§11).
 
 ---
 
@@ -356,3 +370,48 @@ NEXT_PUBLIC_MOCK_CHAIN=true
 | Venue Wi-Fi | Local product images (D3); hotspot; MOCK_CHAIN needs only the Anthropic API |
 | pnpm / Windows tooling | §2 fixes, tested on every demo laptop |
 | Audit chain looks broken after reset | Reset never deletes rows; it appends a `reset` row |
+| Devnet may not count as "sandbox" for the organisers | Ask them; MOCK_CHAIN is the fallback either way |
+| Anchor deploy fails in Playground | SPL delegation + gateway-only checks, stated in README |
+
+---
+
+## 10. Gate 2 and Gate 3 additions (from the original build spec)
+
+### E1. Failure paths (Gate 2, everyone in their own area)
+
+Each one needs a clear Georgian message in the chat and a feed row; the README lists them under "Error scenarios".
+
+| Scenario | Behaviour | Owner |
+|---|---|---|
+| RPC down / timeout | `pay` returns TIMEOUT; the agent offers the TBC rail or retries once | Alex |
+| Approval timeout (5 min) | APPROVAL_REJECTED "timed out"; the agent tells the user | Alex |
+| TBC decline + callback | PAYMENT_DECLINED, void, agent recovers on the other shop | Khatia (rail), Gigi (UI) |
+| Merchant never ships | Demo panel "merchant didn't ship" → refund after the deadline | Khatia |
+| LLM timeout / refusal | The agent route stops cleanly and reports in Georgian; no half-written UI | Gigi |
+| Fake damage photo | Low confidence → dispute, not refund; auto-refund cap | Khatia |
+| Empty / loading / error states | Every panel has all three | Gigi |
+
+### E2. Contracts to complete (Gate 2, Alex)
+
+- **PaymentMandate**: after a successful `pay`, the gateway builds `{ type: "PaymentMandate", mandate_id, order_id, rail, agent_initiated: true, human_approved, tx_sig }`, stores it on the Order and returns it from `pay` and `track_order`. Add the type to `@probo/shared` (an addition).
+- **`anchor_tx`** on audit rows: the Memo tx signature that anchored this row's chain head (null for mock or unanchored rows). Needed by W2.
+- On real chain, merchants read the **Escrow PDA directly** in `/ucp/orders/:id/confirm` instead of asking the gateway (Khatia). Keep the gateway route for mock mode.
+
+### Win layer (Gate 3, in this order)
+
+| # | Feature | What a judge sees | Owner |
+|---|---|---|---|
+| W1 | **Georgian-first UI** + English toggle | Whole interface in Georgian, prices in ₾, one `strings.ts` file | Gigi |
+| W2 | **Verify page** | Paste an order id → recompute the audit hash chain and compare with the Memo anchors on-chain → "Verified" or the exact tampered row | Alex (`GET /verify/:order_id`), Gigi (page) |
+| W3 | **Red-team arena** | 10–15 attacks run with Shield on and off: hidden HTML, tag characters, Georgian injection, fake discount link, cart price swap, wrong recipient wallet, split purchase to dodge the limit, replayed approval, "reveal your key". Scoreboard: how many succeed without vs with Shield | Alex (`scripts/attacks.ts` + `POST /redteam/run`), Gigi (page) |
+| W4 | **Dispute center** | Human review for unclear refunds: photo, order, audit rows, vision verdict; Approve refund / Release buttons that sign on-chain | Khatia (API), Gigi (page) |
+| W5 | **Merchant dashboard** | Incoming agent orders, escrow state, disputes, payouts; "Become agent-ready": upload a CSV catalog → it becomes searchable through MCP | Khatia (API + simple page) |
+| W6 | **Agent eval harness** | 20 user requests (not scripted answers) run against the live agent: success rate, avg tool calls, latency, cost per purchase; table in README | Khatia (`scripts/eval.ts`) |
+
+Live deployment, CI and ADRs are not on this list: product first. Add them only if Gate 3 is done.
+
+---
+
+## 11. After the product (not before)
+
+When the product is frozen: README per the original spec's skeleton (problem, demo, architecture diagram, how AI solves it, tech/models/protocols, trade-offs, error scenarios, scaling, security, real vs mock, setup & run, team) → record a backup video of the full flow → 2-minute video → slides → make the repo public → submit.
