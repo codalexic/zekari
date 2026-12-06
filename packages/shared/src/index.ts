@@ -92,3 +92,91 @@ export type ToolResult<T = unknown> = { ok: true; data: T } | { ok: false; block
 
 // a product after Probo Shield has looked at it
 export type SafeProduct = Product & { quarantined: boolean; quarantine_reason?: string };
+
+export type Category = z.infer<typeof Category>;
+export type CartItem = z.infer<typeof CartItem>;
+
+// the limits the owner signs
+export const MandateParams = z.object({
+  max_total: Tetri,
+  max_per_tx: Tetri,
+  approval_threshold: Tetri,
+  categories: z.array(Category).min(1),
+  shops: z.array(Shop).min(1).max(4),
+  expires_at: z.string(), // ISO
+  task: z.string(), // owner's words; sha256 of the IntentMandate goes on-chain
+});
+export type MandateParams = z.infer<typeof MandateParams>;
+
+export type Mandate = MandateParams & {
+  mandate_id: string; // u64 decimal
+  owner: string; // base58
+  agent: string;
+  arbiter: string;
+  merchants: string[]; // shop pubkeys, same order as shops
+  spent: number; // tetri
+  remaining: number;
+  revoked: boolean;
+  intent_hash: string; // hex
+};
+
+// bit i is CATEGORIES[i], same as the program's u64
+export const categoryMask = (cats: readonly Category[]) =>
+  cats.reduce((m, c) => m | (1n << BigInt(CATEGORIES.indexOf(c))), 0n);
+
+// program error names, also thrown by the mock chain
+export type ProgramError =
+  | "MerchantNotAllowed"
+  | "CategoryNotAllowed"
+  | "OverPerTxLimit"
+  | "OverTotalLimit"
+  | "NeedsApproval"
+  | "MandateExpired"
+  | "Revoked"
+  | "WrongState"
+  | "WindowClosed";
+
+export type EscrowState = "Funded" | "Delivered" | "Refunded" | "Released" | "RailRecorded" | "RailVoided";
+
+export type OrderStatus =
+  | "created"
+  | "awaiting_approval"
+  | "funded"
+  | "shipped"
+  | "delivered"
+  | "released"
+  | "refunded"
+  | "declined"
+  | "disputed";
+
+export type Order = {
+  order_id: string;
+  shop: Shop;
+  rail: Rail;
+  total: number;
+  category: Category;
+  items: CartItem[];
+  status: OrderStatus;
+  tx?: string;
+  delivered_at?: string;
+};
+
+export type Approval = {
+  approval_id: string;
+  order_id: string;
+  shop: Shop;
+  total: number;
+  status: "pending" | "approved" | "rejected" | "expired";
+  created_at: string;
+};
+
+export type RefundVerdict = { damaged: boolean; confidence: number; reason: string };
+
+// agent route -> UI, one SSE event per message
+export type AgentEvent =
+  | { type: "text"; delta: string }
+  | { type: "plan"; steps: { label: string; done: boolean }[] }
+  | { type: "tool_call"; id: string; name: string; input: unknown }
+  | { type: "tool_result"; id: string; result: ToolResult }
+  | { type: "done" }
+  | { type: "error"; message: string };
