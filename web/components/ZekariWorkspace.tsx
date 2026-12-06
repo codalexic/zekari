@@ -623,9 +623,11 @@ export function ZekariWorkspace() {
   const activeApproval = pendingApprovals[0] ?? null;
   const activeRail = ordersList.at(-1)?.rail ?? null;
   const payments = auditEntries.filter((entry) =>
-    (entry.action === "pay" && entry.decision !== "info") ||
-    (Boolean(entry.order_id) && (entry.action === "approval_expired" ||
-      (entry.action === "approval_decision" && entry.decision === "block"))),
+    !entry.order_id?.startsWith("RT-") && (
+      (entry.action === "pay" && entry.decision !== "info") ||
+      (Boolean(entry.order_id) && (entry.action === "approval_expired" ||
+        (entry.action === "approval_decision" && entry.decision === "block")))
+    ),
   );
   const activeRequestSeq = activeApproval
     ? [...payments].reverse().find((entry) => entry.decision === "approval" && entry.order_id === activeApproval.order_id)?.seq
