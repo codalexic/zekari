@@ -78,6 +78,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
   const [animatedDecisionSeq, setAnimatedDecisionSeq] = useState<number | null>(null);
   const decisionMotionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastAuditSeq = useRef(0);
+  const activePaymentOrders = useRef(new Set<string>());
   const approvalInFlight = useRef<{ orderId: string; submittedAt: number } | null>(null);
   // Mandate state
   const [mandate, setMandate] = useState<Mandate | null>(null);
@@ -117,6 +118,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
   const [approvalsUnavailable, setApprovalsUnavailable] = useState(false);
   const [activeApprovalId, setActiveApprovalId] = useState<string | null>(null);
   const [approvalNotice, setApprovalNotice] = useState<{ message: string; error?: boolean } | null>(null);
+  const approvalNoticeRef = useRef<HTMLParagraphElement>(null);
   const [approvalStatusText, setApprovalStatusText] = useState<string | null>(null);
   const [approvalError, setApprovalError] = useState<{ id: string; message: string } | null>(null);
 
@@ -128,6 +130,12 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
     shield: true,
     declineNextTbc: false,
   });
+
+  useEffect(() => {
+    if (approvalNotice && document.activeElement === document.body) {
+      approvalNoticeRef.current?.focus({ preventScroll: true });
+    }
+  }, [approvalNotice]);
 
   const refreshMandate = useCallback(async () => {
     try {
@@ -253,12 +261,12 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
       const fromApproval = submittedApproval && entry.order_id === submittedApproval.orderId
         && Date.now() - submittedApproval.submittedAt < 15_000;
       const isDecision = entry.action === "pay"
-        ? entry.decision === "allow" || entry.decision === "block"
+        ? entry.decision === "allow" || entry.decision === "approval" || entry.decision === "block"
         : entry.action === "approval_decision" && findBlockCode(entry.reason) === "APPROVAL_REJECTED";
 
       // Archive replay still updates the UI, but only an action from this workspace gets a motion cue.
       if (isDecision && entry.order_id && !entry.order_id.startsWith("RT-")
-          && (activeTurnIdRef.current || fromApproval)) {
+          && (activePaymentOrders.current.has(entry.order_id) || fromApproval)) {
         if (fromApproval) approvalInFlight.current = null;
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           if (decisionMotionTimer.current) clearTimeout(decisionMotionTimer.current);
@@ -495,6 +503,10 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
           }
 
           if (event.type === "tool_call") {
+            const orderId = (event.input as { order_id?: unknown } | null)?.order_id;
+            if (event.name === "pay" && typeof orderId === "string") {
+              activePaymentOrders.current.add(orderId);
+            }
             toolNameById.set(event.id, event.name);
             setTurns((prev) =>
               prev.map((t) =>
@@ -636,6 +648,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
       if (abortRef.current === controller) {
         abortRef.current = null;
         activeTurnIdRef.current = null;
+        activePaymentOrders.current.clear();
         setStreaming(false);
       }
     }
@@ -658,6 +671,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
     abortRef.current?.abort();
     abortRef.current = null;
     activeTurnIdRef.current = null;
+    activePaymentOrders.current.clear();
     if (activeId) {
       setTurns((prev) =>
         prev.map((t) =>
@@ -737,6 +751,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
     if (entry.decision === "approval" && entry.order_id && pendingOrderIds.has(entry.order_id)) return false;
     return entry.decision !== "approval" || !entry.order_id || latestByOrder.get(entry.order_id)?.seq === entry.seq;
   }).slice(-40);
+  const animatedApprovalOrder = payments.find((entry) => entry.seq === animatedDecisionSeq && entry.decision === "approval")?.order_id;
   const inspected = auditEntries.find((entry) => entry.seq === selectedAuditSeq) ?? paymentEntries.at(-1);
 
   function focusPanel(panel: "mandate" | "receipts") {
@@ -856,6 +871,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
             onShowMandate={() => focusPanel("mandate")}
             mandateReady={!mandateLoading && !mandateError}
             paused={paused}
+            pendingCount={pendingApprovals.length}
             pendingRequest={pendingApprovals.length || approvalsUnavailable || approvalNotice ? (
               <div className="space-y-3">
                 {approvalsUnavailable && (
@@ -870,6 +886,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
                     approval={approval}
                     order={ordersById[approval.order_id]}
                     demoOwner={demoOwner}
+                    animateRoute={animatedApprovalOrder === approval.order_id}
                     submitting={activeApprovalId !== null || approvalsUnavailable}
                     active={activeApprovalId === approval.approval_id}
                     statusText={approvalStatusText}
@@ -879,7 +896,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
                   />
                 ))}
                 {approvalNotice && (
-                  <p role={approvalNotice.error ? "alert" : "status"} className={"rounded-xl border p-3 text-sm " +
+                  <p ref={approvalNoticeRef} tabIndex={-1} role={approvalNotice.error ? "alert" : "status"} className={"rounded-xl border p-3 text-sm " +
                     (approvalNotice.error ? "border-danger/30 bg-danger-tint text-danger" : "border-line bg-recess text-ink")}>
                     {approvalNotice.message}
                   </p>

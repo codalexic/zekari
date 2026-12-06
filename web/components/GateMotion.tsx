@@ -1,31 +1,45 @@
-export function GateTrace() {
-  return (
-    <svg className="gate-trace shrink-0" width="84" height="26" viewBox="0 0 84 26" fill="none" aria-hidden="true">
-      <path d="M4 18H12C21 18 23 6 31 6C38 6 39 12 45 12H48C56 12 57 9 63 9C70 9 71 18 77 18H80" stroke="currentColor" strokeWidth="1" opacity=".24" />
-      <path className="gate-trace-ink" pathLength="1" d="M4 18H12C21 18 23 6 31 6C38 6 39 12 45 12H48C56 12 57 9 63 9C70 9 71 18 77 18H80" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <path className="gate-trace-rule" pathLength="1" d="M4 23H80" stroke="currentColor" strokeWidth="1" opacity=".3" />
-    </svg>
-  );
-}
+const routes = {
+  checking: { path: "M8 22H22C33 22 34 17 43 17H46", x: 46, y: 17 },
+  approval: { path: "M8 22H22C33 22 34 17 43 17H49", x: 49, y: 17 },
+  block: { path: "M8 22H22C32 22 34 18 41 18C46 18 46 26 50 26", x: 50, y: 26 },
+  allow: { path: "M8 22H22C33 22 34 17 43 17H70C82 17 85 11 97 11H106", x: 106, y: 11 },
+} as const;
 
-export function GateDecisionMotion({ decision }: { decision: "allow" | "block" }) {
-  if (decision === "block") {
-    return (
-      <svg className="gate-decision-motion" width="66" height="22" viewBox="0 0 96 32" fill="none" aria-hidden="true">
-        <path className="gate-stop-line" pathLength="1" d="M46 7V25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        <circle className="gate-stop-agent" cx="18" cy="16" r="6" fill="currentColor" />
-        <circle cx="74" cy="16" r="6" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
-    );
-  }
+export function GateRoute({
+  state,
+  animate = false,
+}: {
+  state: keyof typeof routes;
+  animate?: boolean;
+}) {
+  const route = routes[state];
 
   return (
-    <svg className="gate-decision-motion" width="66" height="22" viewBox="0 0 96 32" fill="none" aria-hidden="true">
-      {/* Related Bézier vertices make this contour open and close without a discontinuity. */}
-      <path className="gate-neck" d="M23 16C34 16 38 16 46 16C54 16 58 16 69 16C58 16 54 16 46 16C38 16 34 16 23 16Z" fill="currentColor" />
-      <circle className="gate-neck-agent" cx="18" cy="16" r="6" fill="currentColor" />
-      <circle className="gate-neck-store" cx="74" cy="16" r="6" stroke="currentColor" strokeWidth="1.5" />
-      <circle className="gate-receipt-dot" cx="48" cy="16" r="2.7" fill="currentColor" />
+    <svg
+      className="gate-route"
+      data-state={state}
+      data-animate={animate || undefined}
+      width="114"
+      height="34"
+      viewBox="0 0 114 34"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path className="gate-route-guide" d="M8 22H22C33 22 34 17 43 17H70C82 17 85 11 97 11H106" />
+      <path
+        className="gate-aperture"
+        d="M57 30V13C57 7 60 4 64 4S71 7 71 13V30C68 28 66 28 64 28S60 28 57 30Z"
+      />
+      <path className="gate-route-line" pathLength="1" d={route.path} />
+      {animate && <path className="gate-route-pulse" pathLength="1" d={route.path} />}
+      <circle cx="8" cy="22" r="2.25" className="gate-route-origin" />
+      <g className="gate-route-end">
+        {state === "block" && <rect x={route.x - 2.75} y={route.y - 2.75} width="5.5" height="5.5" rx="1" />}
+        {state === "approval" && <path d="M46.5 14.5v5m4-5v5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />}
+        {state === "allow" && <circle cx={route.x} cy={route.y} r="3" />}
+        {state === "checking" && <circle cx={route.x} cy={route.y} r="2.75" fill="var(--gate-route-surface)" stroke="currentColor" strokeWidth="1.3" />}
+      </g>
     </svg>
   );
 }

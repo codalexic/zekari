@@ -93,6 +93,7 @@ export type Strings = {
     receipts: string;
     passRequest: string;
     checking: string;
+    inspectDecision: string;
     pause: string;
     resume: string;
     paused: string;
@@ -132,6 +133,8 @@ export type Strings = {
     title: string;
     subtitle: string;
     working: string;
+    checkingPayment: string;
+    waitingForApproval: string;
     ready: string;
     emptyTitle: string;
     emptyWithMandate: string;
@@ -522,6 +525,7 @@ export const STRINGS: Record<Lang, Strings> = {
       receipts: "ქვითრები",
       passRequest: "გავლის მოთხოვნა",
       checking: "კართან მოწმდება…",
+      inspectDecision: "გადაწყვეტილების ნახვა",
       pause: "ჩატის შეჩერება",
       resume: "ჩატის გაგრძელება",
       paused: "ჩატი შეჩერებულია",
@@ -560,7 +564,9 @@ export const STRINGS: Record<Lang, Strings> = {
     chat: {
       title: "სავაჭრო აგენტი",
       subtitle: "Claude Sonnet 5.5 / Gemini · მხოლოდ Zekari Shield MCP-ის გავლით",
-      working: "მუშაობს...",
+      working: "მუშაობს…",
+      checkingPayment: "გადახდა მოწმდება…",
+      waitingForApproval: "ელოდება შენს თანხმობას",
       ready: "მზადაა",
       emptyTitle: "რისი შეძენა გინდა?",
       emptyWithMandate: "მოიძიე და შეადარე პროდუქტები TechHub-სა და Saxli-ში.",
@@ -966,6 +972,7 @@ export const STRINGS: Record<Lang, Strings> = {
       receipts: "Receipts",
       passRequest: "Pass request",
       checking: "Checking the gate…",
+      inspectDecision: "View decision",
       pause: "Pause chat",
       resume: "Resume chat",
       paused: "Chat paused",
@@ -1004,7 +1011,9 @@ export const STRINGS: Record<Lang, Strings> = {
     chat: {
       title: "Shopping Agent",
       subtitle: "Claude Sonnet 5.5 / Gemini · Gateway MCP only",
-      working: "Working...",
+      working: "Working…",
+      checkingPayment: "Checking payment…",
+      waitingForApproval: "Waiting for your approval",
       ready: "Ready",
       emptyTitle: "What are you shopping for?",
       emptyWithMandate: "Search and compare products from TechHub and Saxli.",

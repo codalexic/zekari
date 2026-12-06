@@ -6,7 +6,7 @@ import { useLang } from "@/lib/lang";
 import { PlanChecklist, type PlanStep } from "./PlanChecklist";
 import { PickCard, ProductCard } from "./ProductCard";
 import { PassRequest } from "./PassRequest";
-import { GateTrace } from "./GateMotion";
+import { GateRoute } from "./GateMotion";
 import { StatusChip } from "./StatusChip";
 import { WorkspaceIcon } from "./WorkspaceIcon";
 
@@ -49,6 +49,7 @@ export function Chat({
   onShowMandate,
   mandateReady,
   paused,
+  pendingCount,
   pendingRequest,
 }: {
   turns: ChatTurn[];
@@ -69,6 +70,7 @@ export function Chat({
   onShowMandate: () => void;
   mandateReady: boolean;
   paused: boolean;
+  pendingCount: number;
   pendingRequest: React.ReactNode;
 }) {
   const { t } = useLang();
@@ -85,11 +87,17 @@ export function Chat({
     ...paymentEntries.map((entry) => ({ kind: "payment", time: Date.parse(entry.ts), entry }) as const),
   ].sort((a, b) => a.time - b.time);
   const lastTurn = turns.at(-1);
+  const activeCall = streaming ? lastTurn?.toolCalls?.findLast((call) => !call.result && !call.cancelled) : undefined;
+  const checkingPayment = activeCall?.name === "pay";
+  const waitingForOwner = activeCall?.name === "wait_for_approval";
+  const workingText = checkingPayment ? t.chat.checkingPayment
+    : waitingForOwner ? t.chat.waitingForApproval
+    : activeCall ? t.tools[activeCall.name] || t.chat.working : t.chat.working;
 
   useEffect(() => {
     const thread = threadRef.current;
     if (thread && hasTimeline && followLatest.current) thread.scrollTop = thread.scrollHeight;
-  }, [turns, plan, streaming, latestPayment, hasTimeline, hasPendingRequest]);
+  }, [turns, plan, streaming, latestPayment, hasTimeline, hasPendingRequest, pendingCount]);
 
   function updateScrollPosition() {
     const thread = threadRef.current;
@@ -135,7 +143,7 @@ export function Chat({
 
   return (
     <section aria-labelledby="gate-title" className="flex h-full min-h-0 flex-col overflow-hidden rounded-panel border border-line bg-surface">
-      <header className="shrink-0 border-b border-line px-4 py-3.5 sm:px-7 sm:py-4">
+      <header className="flex min-h-[3.75rem] shrink-0 items-center border-b border-line px-4 sm:px-7">
         <h2 id="gate-title" className="text-panel-title font-medium">{t.workspace.gate}</h2>
       </header>
 
@@ -147,8 +155,8 @@ export function Chat({
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px]"
       >
         {!hasTimeline ? (
-          <div className="mx-auto flex min-h-full max-w-[30rem] flex-col items-start justify-center px-5 py-7 sm:px-8">
-            <h3 className="text-balance text-[clamp(1.875rem,3.15vw,2.5rem)] font-medium leading-[1.16] text-ink">
+          <div className="mx-auto flex min-h-full max-w-[37rem] flex-col items-start justify-center px-5 py-7 sm:px-8">
+            <h3 className="max-w-[19ch] text-balance text-[clamp(1.875rem,3.15vw,2.75rem)] font-medium leading-[1.12] text-ink">
               {t.chat.emptyTitle}
             </h3>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-secondary sm:text-base">
@@ -193,7 +201,7 @@ export function Chat({
                 call.result && !call.result.ok ? [{ id: call.id, ...call.result.blocked }] : [],
               ) ?? [];
               const isLatest = turn.id === lastTurn?.id;
-              const visibleBlocks = blockedCalls.filter(({ code }) => !isLatest || code !== "NEEDS_APPROVAL" || !hasPendingRequest);
+              const visibleBlocks = blockedCalls.filter(({ code }) => !isLatest || code !== "NEEDS_APPROVAL" || pendingCount === 0);
 
               return (
                 <div key={turn.id} className="space-y-3">
@@ -257,10 +265,10 @@ export function Chat({
               );
             })}
             {pendingRequest}
-            {streaming && (
-              <div role="status" className="agent-working flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink">
-                <GateTrace />
-                <span className="gate-trace-label">{t.workspace.checking}</span>
+            {streaming && (!waitingForOwner || pendingCount === 0) && (
+              <div role="status" className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-1 text-sm font-medium text-secondary">
+                {checkingPayment && <GateRoute key={activeCall?.id} state="checking" animate />}
+                <span>{workingText}</span>
               </div>
             )}
           </div>
