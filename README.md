@@ -17,3 +17,4 @@ Built at the GAIA National AI Hackathon, December 2026. Sandbox only: Solana dev
 - `POST /demo/hijack` plays "suppose the agent fell for the injection": it pays the attacker wallet from the poisoned listing, so the Shield-off moment can be shown even though Claude usually refuses.
 - Chain outage: `settings.chainDown` makes the mock chain stop answering, so every chain call hits its timeout (`CHAIN_TIMEOUT_MS`, default 15 s) and the agent gets TIMEOUT.
 - `POST /refunds { order_id, manual: true }` is the "mark damaged" button: it refunds without looking at a photo (the vision check comes later).
+- Red-team arena (`POST /redteam/run`): synthetic poisoned listings, carts signed with the demo shop key, and a separate in-memory vault, so it never touches the live mandate.
