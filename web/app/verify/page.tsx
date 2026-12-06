@@ -69,108 +69,62 @@ export default function VerifyPage() {
   );
 
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="utility-page">
       <SubpageHeader active="verify" />
-      <main className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="font-display text-3xl font-bold tracking-tight">{t.verify.title}</h1>
-
-        <form
-          className="mt-5 max-w-md"
-          aria-busy={busy}
-          onSubmit={(e) => {
-            e.preventDefault();
+      <main className="utility-content">
+        <h1>{t.verify.title}</h1>
+        <div className="utility-panel mt-6">
+          <form className="proof-form" aria-busy={busy} onSubmit={(event) => {
+            event.preventDefault();
             void check(orderId);
-          }}
-        >
-          <label htmlFor="verify-order-id" className="block text-sm font-medium">{t.verify.placeholder}</label>
-          <div className="mt-2 flex flex-wrap items-start gap-2">
-            <input
-              id="verify-order-id"
-              spellCheck={false}
-              autoCapitalize="none"
-              disabled={busy}
-              value={orderId}
-              onChange={(e) => {
-                setOrderId(e.target.value);
-                setResult(null);
-                setError(null);
-              }}
-              className="min-h-11 min-w-[10rem] flex-1 rounded-md border border-line-strong bg-surface px-3 py-2 font-mono text-base focus:border-ink"
-            />
-            <button
-              disabled={busy || !orderId.trim()}
-              className="ui-button ui-primary"
-            >
+          }}>
+            <label>
+              {t.verify.placeholder}
+              <input value={orderId} spellCheck={false} autoCapitalize="none" disabled={busy}
+                onChange={(event) => { setOrderId(event.target.value); setResult(null); setError(null); }} />
+            </label>
+            <button type="submit" disabled={busy || !orderId.trim()} className="studio-primary">
               {busy ? t.verify.checking : t.verify.checkBtn}
             </button>
-          </div>
-        </form>
-        {error && <p role="alert" className="mt-3 text-sm text-danger">{error === "missing" ? t.verify.notFound : t.verify.unavailable}</p>}
+          </form>
+        </div>
+        {error && <p role="alert" className="studio-message mt-4">{error === "missing" ? t.verify.notFound : t.verify.unavailable}</p>}
 
         {result && (
-          <>
-            <div
-              role="status"
-              className={`mt-6 rounded-2xl border p-5 ${
-                result.ok ? "border-approved bg-recess/40" : "border-danger/40 bg-danger/10"
-              }`}
-            >
-              <div className="font-display text-2xl font-bold">
+          <section className="utility-panel mt-4" aria-labelledby="proof-result">
+            <div role="status" className="pb-4">
+              <h2 id="proof-result" className="proof-headline">
                 {result.ok ? (hasVerifiedAnchor ? t.verify.verified : t.verify.integrityOnly) : t.verify.brokenAt(result.broken_at)}
-              </div>
-              <div className="mt-1 text-sm text-secondary">
+              </h2>
+              <p className="mt-1 text-sm text-secondary">
                 {result.ok ? (hasVerifiedAnchor ? t.verify.verifiedDesc(result.rows.length) : t.verify.integrityDesc) : t.verify.brokenDesc}
-              </div>
+              </p>
             </div>
-
-            <div tabIndex={0} role="region" aria-label={t.verify.title} className="mt-6 overflow-x-auto rounded-xl border border-line bg-surface">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-ink/10 text-xs text-muted">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">{t.verify.colSeq}</th>
-                    <th className="px-4 py-3 font-medium">{t.verify.colTime}</th>
-                    <th className="px-4 py-3 font-medium">{t.verify.colAction}</th>
-                    <th className="px-4 py-3 font-medium">{t.verify.colReason}</th>
-                    <th className="px-4 py-3 font-medium">{t.verify.colChain}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.rows.map((r) => (
-                    <tr
-                      key={r.seq}
-                      className={`border-b border-ink/5 last:border-0 ${r.seq === result.broken_at ? "bg-danger/10" : ""}`}
-                    >
-                      <td className="px-4 py-2.5 font-mono text-xs text-muted">{r.seq}</td>
-                      <td className="px-4 py-2.5 font-mono text-xs text-muted">{formatTime(r.ts)}</td>
-                      <td className="px-4 py-2.5">
-                        <span className="mr-2">
-                          <StatusChip decision={r.decision} />
-                        </span>
-                        {t.tools[r.action] || r.action}
-                      </td>
-                      <td className="min-w-[11rem] max-w-xs break-words px-4 py-2.5 text-xs text-secondary">
-                        {r.reason ?? "—"}
-                      </td>
-                      <td className="min-w-[9rem] px-4 py-2.5 text-xs">
-                        {isRealSolanaTx(r.anchor_tx) ? (
-                          <a
-                            href={explorerTxUrl(r.anchor_tx!)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-mono underline decoration-ink/30 hover:decoration-ink"
-                          >
-                            {r.anchored_seq != null ? t.verify.memoMatch(r.anchored_seq) : t.verify.memoMismatch}
-                          </a>
-                        ) : (
-                          <span className="text-secondary">{t.verify.noAnchor}</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+            <ol className="proof-timeline border-t border-line">
+              {result.rows.map((row) => (
+                <li key={row.seq} className={"proof-event " + (row.seq === result.broken_at ? "bg-danger-tint" : "")}>
+                  <div className="grid gap-1 text-xs text-secondary">
+                    <span className="font-mono">#{row.seq}</span>
+                    <time dateTime={row.ts}>{formatTime(row.ts)}</time>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <strong className="break-words text-sm font-semibold">{t.tools[row.action] || row.action}</strong>
+                      <StatusChip decision={row.decision} />
+                    </div>
+                    {row.reason && <p className="mt-1 break-words text-xs text-secondary">{row.reason}</p>}
+                  </div>
+                  <div className="text-xs text-secondary">
+                    {row.anchor_tx && isRealSolanaTx(row.anchor_tx) ? (
+                      <a href={explorerTxUrl(row.anchor_tx)} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                        {row.anchored_seq != null ? t.verify.memoMatch(row.anchored_seq) : t.verify.memoMismatch}
+                      </a>
+                    ) : <span>{t.verify.noAnchor}</span>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
         )}
       </main>
     </div>

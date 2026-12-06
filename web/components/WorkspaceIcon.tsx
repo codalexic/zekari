@@ -1,4 +1,9 @@
 const paths = {
+  search: "M16 16l4 4m-2.5-9a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z",
+  approval: "M12 21s7-3 7-9V6l-7-3-7 3v6c0 6 7 9 7 9Zm-3-9 2 2 4-4",
+  slider: "M4 8h4m4 0h8M4 16h8m4 0h4M8 5v6m8 2v6",
+  chevronDown: "m6 9 6 6 6-6",
+  external: "M13 5h6v6M19 5l-8 8m6 0v6H5V7h6",
   mandate: "M8 3.5h8a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2ZM9 8h6m-6 4h6m-6 4h3",
   gate: "M4 19V7h16v12M8 19V11h8v8M3 19h18",
   receipts: "M6 4h12v16l-3-1.5-3 1.5-3-1.5L6 20V4Zm3 5h6m-6 4h4",

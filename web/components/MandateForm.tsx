@@ -34,13 +34,13 @@ export function MandateForm({
 
   function toggleCategory(cat: Category) {
     setCategories((prev) =>
-      prev.includes(cat) ? (prev.length > 1 ? prev.filter((c) => c !== cat) : prev) : [...prev, cat],
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat],
     );
   }
 
   function toggleShop(shop: Shop) {
     setShops((prev) =>
-      prev.includes(shop) ? (prev.length > 1 ? prev.filter((s) => s !== shop) : prev) : [...prev, shop],
+      prev.includes(shop) ? prev.filter((s) => s !== shop) : [...prev, shop],
     );
   }
 
@@ -88,144 +88,70 @@ export function MandateForm({
   const displayError = localError || error;
 
   return (
-    <form onSubmit={handleSubmit} aria-busy={submitting} className="workspace-enter space-y-4">
+    <form onSubmit={handleSubmit} aria-busy={submitting} className="limits-surface limits-form">
       <div>
-        <h2 className="text-panel-title font-medium">{initialMandate ? t.workspace.editMandate : t.mandateForm.title}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-secondary">{initialMandate ? t.workspace.editHint : t.mandateForm.subtitle}</p>
+        <h2 className="text-card-title font-medium">{initialMandate ? t.workspace.editMandate : t.mandateForm.title}</h2>
+        {initialMandate && <p className="mt-1 text-sm text-secondary">{t.workspace.editHint}</p>}
       </div>
-
-      <fieldset disabled={submitting} className="min-w-0 space-y-4">
-        <div className="grid grid-cols-2 items-end gap-2.5">
-          <label className="block">
-            <span className="text-sm font-medium text-secondary">{t.mandateForm.budgetLabel}</span>
-            <input
-              type="number"
-                required
-              min={0.01}
-              step="0.01"
-              value={maxTotalGel}
-              onChange={(e) => setMaxTotalGel(e.target.value)}
-              className="mt-1 w-full rounded-md border border-line-strong bg-recess px-3 py-2 font-display text-base font-medium tabular-nums text-ink focus:border-ink focus:bg-surface"
-            />
+      <fieldset disabled={submitting} className="min-w-0">
+        <div className="limits-money-fields">
+          <label>
+            <span>{t.mandateForm.budgetLabel}</span>
+            <input type="number" required min={0.01} step="0.01" inputMode="decimal"
+              value={maxTotalGel} onChange={(event) => setMaxTotalGel(event.target.value)} />
           </label>
-
-          <label className="block">
-            <span className="text-sm font-medium text-secondary">{t.mandateForm.perTxLabel}</span>
-            <input
-              type="number"
-                required
-              min={0.01}
-              step="0.01"
-              value={maxPerTxGel}
-              onChange={(e) => setMaxPerTxGel(e.target.value)}
-              className="mt-1 w-full rounded-md border border-line-strong bg-recess px-3 py-2 font-display text-base font-medium tabular-nums text-ink focus:border-ink focus:bg-surface"
-            />
+          <label>
+            <span>{t.mandateForm.perTxLabel}</span>
+            <input type="number" required min={0.01} step="0.01" inputMode="decimal"
+              value={maxPerTxGel} onChange={(event) => setMaxPerTxGel(event.target.value)} />
+          </label>
+          <label>
+            <span>{t.mandateForm.thresholdLabel}</span>
+            <input type="number" required min={0} step="0.01" inputMode="decimal"
+              value={thresholdGel} onChange={(event) => setThresholdGel(event.target.value)} />
           </label>
         </div>
-
-        <label className="block">
-          <span className="text-sm font-medium text-secondary">{t.mandateForm.thresholdLabel}</span>
-          <input
-            type="number"
-            min={0}
-            step="0.01"
-            value={thresholdGel}
-            onChange={(e) => setThresholdGel(e.target.value)}
-            className="mt-1 w-full rounded-md border border-line-strong bg-recess px-3 py-2 font-display text-base font-medium tabular-nums text-ink focus:border-ink focus:bg-surface"
-          />
-          <span className="mt-1.5 block text-xs text-secondary">{t.mandateForm.thresholdHint}</span>
-        </label>
-
-        <div>
-          <span className="text-sm font-medium text-secondary">{t.mandateForm.categoriesLabel}</span>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {CATEGORIES.map((cat) => {
-              const active = categories.includes(cat);
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => toggleCategory(cat)}
-                  className={`min-h-9 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
-                    active
-                      ? "border-ink bg-ink text-inverse"
-                      : "border-ink/15 bg-paper text-secondary hover:border-ink/40"
-                  }`}
-                >
-                  {t.categories[cat]}
-                </button>
-              );
-            })}
-          </div>
+        <p className="text-sm text-secondary">{t.mandateForm.thresholdHint}</p>
+        <div className="limits-choices">
+          <fieldset>
+            <legend>{t.mandateForm.categoriesLabel}</legend>
+            <div className="limits-choice-wrap">
+              {CATEGORIES.map((category) => (
+                <label key={category} className="limits-choice">
+                  <input type="checkbox" checked={categories.includes(category)} onChange={() => toggleCategory(category)} />
+                  <span>{t.categories[category]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>{t.mandateForm.shopsLabel}</legend>
+            <div className="limits-choice-wrap">
+              {SHOPS.map((shop) => (
+                <label key={shop} className="limits-choice">
+                  <input type="checkbox" checked={shops.includes(shop)} onChange={() => toggleShop(shop)} />
+                  <span>{t.shops[shop]}<small>{SHOP_META[shop].railLabel}</small></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
         </div>
-
-        <div>
-          <span className="text-sm font-medium text-secondary">{t.mandateForm.shopsLabel}</span>
-          <div className="mt-1.5 grid grid-cols-1 gap-1.5">
-            {SHOPS.map((shop) => {
-              const active = shops.includes(shop);
-              const meta = SHOP_META[shop];
-              return (
-                <button
-                  key={shop}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => toggleShop(shop)}
-                  className={`flex min-h-10 flex-wrap items-center justify-between gap-x-2 rounded-md border px-2.5 py-1.5 text-left text-sm transition-colors ${
-                    active
-                      ? "border-ink bg-recess/45 text-ink"
-                      : "border-ink/15 bg-paper text-muted hover:border-ink/40"
-                  }`}
-                >
-                  <span className="font-medium">{t.shops[shop]}</span>
-                  <span className="text-xs text-secondary">{meta.railLabel}</span>
-                </button>
-              );
-            })}
-          </div>
+        <div className="limits-scheduling">
+          <label>
+            <span>{t.mandateForm.expiryLabel}</span>
+            <input type="datetime-local" required value={expiresLocal} onChange={(event) => setExpiresLocal(event.target.value)} />
+          </label>
+          <label>
+            <span>{t.mandateForm.intentLabel}</span>
+            <textarea rows={2} value={task} onChange={(event) => setTask(event.target.value)} />
+          </label>
         </div>
-
-        <label className="block">
-          <span className="text-sm font-medium text-secondary">{t.mandateForm.expiryLabel}</span>
-          <input
-            type="datetime-local"
-            value={expiresLocal}
-            onChange={(e) => setExpiresLocal(e.target.value)}
-            className="mt-1 w-full rounded-md border border-line-strong bg-recess px-3 py-2 text-base text-ink focus:border-ink focus:bg-surface"
-          />
-        </label>
-
-        <label className="block">
-          <span className="text-sm font-medium text-secondary">{t.mandateForm.intentLabel}</span>
-          <textarea
-            rows={2}
-            value={task}
-            onChange={(e) => setTask(e.target.value)}
-            className="mt-1 w-full resize-none rounded-md border border-line-strong bg-recess px-3 py-2 text-base text-ink focus:border-ink focus:bg-surface"
-          />
-        </label>
-
       </fieldset>
-
-      {displayError && (
-        <div role="alert" className="rounded-xl border border-danger/30 bg-danger-tint px-3 py-2 text-sm text-danger">
-          {displayError}
-        </div>
-      )}
-
-      <button
-        type="submit"
-        disabled={submitting}
-        className="ui-button ui-primary w-full"
-      >
-        {submitting ? t.mandateForm.signing : t.mandateForm.signButton}
-      </button>
-      {onCancel && (
-        <button type="button" disabled={submitting} onClick={onCancel} className="ui-button ui-quiet w-full">
-          {t.workspace.cancelEdit}
-        </button>
-      )}
+      {displayError && <p role="alert" className="studio-message">{displayError}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        {onCancel && <button type="button" disabled={submitting} onClick={onCancel} className="studio-secondary">{t.workspace.cancelEdit}</button>}
+        <button type="submit" disabled={submitting} className="studio-primary">{submitting ? t.mandateForm.signing : t.mandateForm.signButton}</button>
+      </div>
     </form>
   );
 }

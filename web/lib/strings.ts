@@ -3,6 +3,25 @@ import type { AuditEntry, BlockCode, Category, OrderStatus, Shop } from "@zekari
 export type Lang = "ka" | "en";
 
 export type Strings = {
+  studio: {
+    shop: string;
+    approvals: string;
+    orders: string;
+    limits: string;
+    review: (count: number) => string;
+    noApprovals: string;
+    noOrders: string;
+    moreOrders: string;
+    setLimits: string;
+    viewLimits: string;
+    limitTitle: string;
+    limitsUnavailable: string;
+    remaining: string;
+    orderTotal: string;
+    orderDecision: string;
+    orderMismatch: string;
+    confirmRevoke: string;
+  };
   langName: string;
   nav: {
     shop: string;
@@ -344,6 +363,25 @@ export type Strings = {
 
 export const STRINGS: Record<Lang, Strings> = {
   ka: {
+    studio: {
+      shop: "შოპინგი",
+      approvals: "თანხმობები",
+      orders: "შეკვეთები",
+      limits: "ლიმიტები",
+      review: (count) => "შეკვეთის განხილვა (" + count + ")",
+      noApprovals: "დასადასტურებელი შეკვეთები არ არის.",
+      noOrders: "შეკვეთები ჯერ არ არის.",
+      moreOrders: "მეტი შეკვეთა",
+      setLimits: "ლიმიტების დაყენება",
+      viewLimits: "ლიმიტების ნახვა",
+      limitTitle: "ხარჯვის ლიმიტები",
+      limitsUnavailable: "ლიმიტები მიუწვდომელია",
+      remaining: "ხელმისაწვდომი ბიუჯეტი",
+      orderTotal: "სულ გადასახდელი",
+      orderDecision: "შეკვეთის ნახვა",
+      orderMismatch: "შეკვეთის მონაცემები გადახდის მოთხოვნას არ ემთხვევა.",
+      confirmRevoke: "გაუქმების შემდეგ აგენტი ამ მანდატით ახალ გადახდებს ვეღარ შეასრულებს.",
+    },
     langName: "ქარ",
     nav: {
       shop: "მაღაზია",
@@ -791,6 +829,25 @@ export const STRINGS: Record<Lang, Strings> = {
     },
   },
   en: {
+    studio: {
+      shop: "Shop",
+      approvals: "Approvals",
+      orders: "Orders",
+      limits: "Limits",
+      review: (count) => count === 1 ? "Review order" : "Review orders (" + count + ")",
+      noApprovals: "No orders waiting for approval.",
+      noOrders: "No orders yet.",
+      moreOrders: "More orders",
+      setLimits: "Set spending limits",
+      viewLimits: "View spending limits",
+      limitTitle: "Spending limits",
+      limitsUnavailable: "Limits unavailable",
+      remaining: "Available budget",
+      orderTotal: "Order total",
+      orderDecision: "View order",
+      orderMismatch: "The order details differ from this payment request.",
+      confirmRevoke: "Revoking this mandate stops the agent from using it for new payments.",
+    },
     langName: "EN",
     nav: {
       shop: "Shop",

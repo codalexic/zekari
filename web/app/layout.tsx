@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { LangProvider } from "@/lib/lang";
 import "./globals.css";
 import "./motion.css";
+import "./studio.css";
 
 export const metadata: Metadata = {
   title: "Zekari — ზეკარი",
