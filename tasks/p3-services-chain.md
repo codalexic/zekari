@@ -21,7 +21,7 @@ These don't need Alex's code, so start here:
 - [x] #29 **A5** `rails/tbc.ts`: `charge()` with decline-next, the bank **callback** to `/webhooks/tbc`, and `refund()` (PLAN A5). Merge `charge()` early, Alex calls it. _(blocks #6, #8, #19)_
 
 These need Alex's `Vault` + `state.ts` (A1/A2, first hour):
-- [ ] #30 **A7** `routes/webhooks.ts`: `GET /escrow/:order_id`, `POST /webhooks/courier` (delivered → `confirmDelivery` → refund window timer → `release`), `POST /webhooks/merchant`, `POST /webhooks/tbc`. _(needs #3; blocks #8, #18, #19, #28, #32, #40)_
+- [x] #30 **A7** `routes/webhooks.ts`: `GET /escrow/:order_id`, `POST /webhooks/courier` (delivered → `confirmDelivery` → refund window timer → `release`), `POST /webhooks/merchant`, `POST /webhooks/tbc`. _(needs #3; blocks #8, #18, #19, #28, #32, #40)_
 - [ ] #31 **A9** `routes/demo.ts`: shield on/off, decline-next, reset, hijack, "merchant didn't ship". _(needs #3; blocks #8, #18, #19)_
 - [ ] #32 **D2 (manual part)** `routes/refunds.ts`: `POST /refunds { order_id, manual: true }` → refund. Vision comes in Gate 2. _(needs #3, #30; blocks #8, #19, #21, #39)_
 - [ ] #33 **D4** README: run instructions + every `// MOCK:` item. _(no deps)_
