@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Mandate } from "@zekari/shared";
 import { explorerTxUrl, formatCountdown, formatLari, isRealSolanaTx, SHOP_META } from "@/lib/format";
 import { useLang } from "@/lib/lang";
+import { BudgetAmount } from "./BudgetAmount";
 import { WorkspaceIcon } from "./WorkspaceIcon";
 
 export function MandateCard({
@@ -55,9 +56,7 @@ export function MandateCard({
       <section className="space-y-3 border-y border-line py-5" aria-label={t.mandateCard.remaining}>
         <div>
           <p className="text-sm font-medium text-secondary">{t.mandateCard.remaining}</p>
-          <p className="mt-2 break-words text-[clamp(1.9rem,3.4vw,2.75rem)] font-medium leading-none tabular-nums">
-            {formatLari(mandate.remaining)}
-          </p>
+          <BudgetAmount key={mandate.mandate_id} amount={mandate.remaining} />
         </div>
         <div
           role="progressbar"

@@ -6,6 +6,7 @@ import { useLang } from "@/lib/lang";
 import { PlanChecklist, type PlanStep } from "./PlanChecklist";
 import { PickCard, ProductCard } from "./ProductCard";
 import { PassRequest } from "./PassRequest";
+import { GateTrace } from "./GateMotion";
 import { StatusChip } from "./StatusChip";
 import { WorkspaceIcon } from "./WorkspaceIcon";
 import { ZekariMark } from "./ZekariMark";
@@ -43,6 +44,7 @@ export function Chat({
   onOpenOrder,
   paymentEntries,
   selectedEntry,
+  animatedDecisionSeq,
   onInspect,
   onEditMandate,
   onShowMandate,
@@ -62,6 +64,7 @@ export function Chat({
   onOpenOrder: (orderId: string) => void;
   paymentEntries: AuditEntry[];
   selectedEntry: number | null;
+  animatedDecisionSeq: number | null;
   onInspect: (seq: number) => void;
   onEditMandate: () => void;
   onShowMandate: () => void;
@@ -72,6 +75,7 @@ export function Chat({
   const { t } = useLang();
   const [input, setInput] = useState("");
   const [atLatest, setAtLatest] = useState(true);
+  const [drawIntro, setDrawIntro] = useState(true);
   const followLatest = useRef(true);
   const threadRef = useRef<HTMLDivElement>(null);
   const latestPayment = paymentEntries.at(-1)?.seq;
@@ -88,6 +92,11 @@ export function Chat({
     const thread = threadRef.current;
     if (thread && hasTimeline && followLatest.current) thread.scrollTop = thread.scrollHeight;
   }, [turns, plan, streaming, latestPayment, hasTimeline, hasPendingRequest]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDrawIntro(false), 840);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   function updateScrollPosition() {
     const thread = threadRef.current;
@@ -145,11 +154,16 @@ export function Chat({
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px]"
       >
         {!hasTimeline && !error ? (
-          <div className="workspace-enter mx-auto flex min-h-full max-w-[28rem] flex-col items-start justify-center px-5 py-7 sm:px-8 sm:py-6">
-            <div className="mb-4 flex h-12 w-full items-center border-b border-line text-ink sm:mb-5">
-              <ZekariMark size={46} />
+          <div
+            data-gate-intro={drawIntro || undefined}
+            className="mx-auto flex min-h-full max-w-[28rem] flex-col items-start justify-center px-5 py-7 sm:px-8 sm:py-6"
+          >
+            <div className="gate-intro-line mb-4 flex h-12 w-full items-center text-ink sm:mb-5">
+              <ZekariMark size={46} draw={drawIntro} />
             </div>
-            <h3 className="text-balance text-[clamp(1.875rem,3.15vw,2.75rem)] font-medium leading-[1.12] text-ink">{t.chat.emptyTitle}</h3>
+            <h3 className="gate-intro-title text-balance text-[clamp(1.875rem,3.15vw,2.75rem)] font-medium leading-[1.12] text-ink">
+              <span>{t.chat.emptyTitle}</span>
+            </h3>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-secondary sm:text-base">
               {needsMandate ? t.chat.emptyNoMandate : t.chat.emptyWithMandate}
             </p>
@@ -186,6 +200,7 @@ export function Chat({
                     entry={entry}
                     order={entry.order_id ? ordersById[entry.order_id] : undefined}
                     selected={entry.seq === selectedEntry}
+                    animateDecision={entry.seq === animatedDecisionSeq}
                     onInspect={() => onInspect(entry.seq)}
                     onEditMandate={onEditMandate}
                   />
@@ -195,7 +210,7 @@ export function Chat({
               const { turn } = item;
               if (turn.role === "user") {
                 return (
-                  <div key={turn.id} className="workspace-enter flex justify-end">
+                  <div key={turn.id} className="flex justify-end">
                     <p className="max-w-[94%] whitespace-pre-wrap break-words rounded-xl bg-recess px-4 py-3 text-base leading-relaxed sm:max-w-[83%]">{turn.text}</p>
                   </div>
                 );
@@ -265,9 +280,9 @@ export function Chat({
             {error && error !== lastTurn?.error && errorRow(error, true)}
             {pendingRequest}
             {streaming && (
-              <div role="status" className="agent-working flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-ink">
-                <ZekariMark size={20} />
-                {t.workspace.checking}
+              <div role="status" className="agent-working flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink">
+                <GateTrace />
+                <span className="gate-trace-label">{t.workspace.checking}</span>
               </div>
             )}
           </div>

@@ -1,0 +1,285 @@
+/* Spatial timing for the saddle, the payment decision and the controls that reveal it. */
+:root {
+  --duration-gate-check: 600ms;
+  --duration-gate-intro: 640ms;
+  --ease-gate-draw: cubic-bezier(.44, .06, .2, 1);
+}
+
+.gate-intro-line {
+  position: relative;
+}
+
+.gate-intro-line::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: rgb(var(--line));
+  content: "";
+}
+
+.budget-amount {
+  position: relative;
+  overflow: hidden;
+  padding-block: .075em;
+}
+
+.budget-amount-current {
+  display: block;
+}
+
+.budget-amount-previous,
+.gate-decision-motion {
+  display: none;
+}
+
+.workspace-tabs {
+  --tab-offset: 0px;
+}
+
+.workspace-tabs[data-active-panel="gate"] {
+  --tab-offset: calc(100% + .25rem);
+}
+
+.workspace-tabs[data-active-panel="receipts"] {
+  --tab-offset: calc(200% + .5rem);
+}
+
+.workspace-tab-track {
+  position: absolute;
+  z-index: -1;
+  inset: .375rem .5rem max(.375rem, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.workspace-tab-track > span {
+  display: block;
+  width: calc((100% - .5rem) / 3);
+  height: 100%;
+  transform: translateX(var(--tab-offset));
+  border-radius: 6px;
+  background: rgb(var(--recess));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-gate-intro] .gate-intro-line::after {
+    transform-origin: left;
+    animation: gate-rule-draw 420ms var(--ease-out) 180ms both;
+  }
+
+  [data-gate-intro] .gate-mark-saddle,
+  [data-gate-intro] .gate-mark-lintel,
+  .gate-trace-ink,
+  .gate-trace-rule {
+    stroke-dasharray: 1;
+  }
+
+  [data-gate-intro] .gate-mark-saddle {
+    animation: gate-path-draw var(--duration-gate-intro) var(--ease-gate-draw) both;
+  }
+
+  [data-gate-intro] .gate-mark-lintel {
+    animation: gate-path-draw 420ms var(--ease-out) 95ms both;
+  }
+
+  [data-gate-intro] .gate-intro-title > span {
+    display: block;
+    animation: gate-type-matte 440ms var(--ease-out) 160ms both;
+  }
+
+  .agent-working {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+
+  .agent-working::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: radial-gradient(ellipse 75% 125% at 0 55%, rgb(var(--blush) / .27), transparent 74%);
+    pointer-events: none;
+    content: "";
+    animation: gate-light var(--duration-gate-check) var(--ease-out) both;
+  }
+
+  .gate-trace-ink {
+    animation: gate-path-draw var(--duration-gate-check) var(--ease-gate-draw) both;
+  }
+
+  .gate-trace-rule {
+    animation: gate-path-draw 330ms var(--ease-out) 190ms both;
+  }
+
+  .gate-trace-label {
+    animation: gate-type-matte 300ms var(--ease-out) 75ms both;
+  }
+
+  .gate-motion-slot {
+    min-width: 3.375rem;
+  }
+
+  .gate-decision-motion {
+    display: block;
+    width: 3.375rem;
+    height: 1.25rem;
+    overflow: visible;
+    flex-shrink: 0;
+  }
+
+  [data-gate-decision="allow"] .gate-decision-motion {
+    color: rgb(var(--approved));
+  }
+
+  [data-gate-decision="block"] .gate-stop-line {
+    color: rgb(var(--danger));
+  }
+
+  .gate-neck {
+    animation: gate-neck-morph var(--duration-gate-check) var(--ease-gate-draw) both;
+  }
+
+  .gate-neck-agent {
+    animation: gate-neck-agent var(--duration-gate-check) var(--ease-gate-draw) both;
+  }
+
+  .gate-neck-store {
+    animation: gate-neck-store var(--duration-gate-check) var(--ease-gate-draw) both;
+  }
+
+  .gate-receipt-dot {
+    animation: gate-receipt-mark var(--duration-gate-check) var(--ease-out) both;
+  }
+
+  .gate-stop-line {
+    stroke-dasharray: 1;
+    animation: gate-path-draw 260ms var(--ease-out) 90ms both;
+  }
+
+  .gate-stop-agent {
+    animation: gate-token-stop 350ms var(--ease-out) both;
+  }
+
+  [data-gate-decision] .gate-rule {
+    position: relative;
+    justify-self: start;
+  }
+
+  [data-gate-decision] .gate-rule::after {
+    position: absolute;
+    inset: auto 0 -2px;
+    height: 1px;
+    background: currentColor;
+    opacity: 0;
+    transform-origin: left;
+    content: "";
+    animation: gate-rule-check 330ms var(--ease-out) var(--rule-delay, 0ms) both;
+  }
+
+  .gate-rule:nth-child(2) { --rule-delay: 75ms; }
+  .gate-rule:nth-child(3) { --rule-delay: 150ms; }
+  .gate-rule:nth-child(4) { --rule-delay: 225ms; }
+
+  .budget-amount[data-change] {
+    --budget-travel: .76em;
+  }
+
+  .budget-amount[data-change="returned"] {
+    --budget-travel: -.76em;
+  }
+
+  .budget-amount[data-change] .budget-amount-current {
+    animation: budget-amount-in 350ms var(--ease-out) both;
+  }
+
+  .budget-amount[data-change] .budget-amount-previous {
+    position: absolute;
+    inset: .075em 0 auto;
+    display: block;
+    pointer-events: none;
+    animation: budget-amount-out 300ms var(--ease-out) both;
+  }
+
+  .workspace-tab-track > span {
+    transition: transform var(--duration-base) var(--ease-out);
+  }
+}
+
+@keyframes gate-path-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes gate-rule-draw {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes gate-type-matte {
+  from { clip-path: inset(0 0 100%); transform: translateY(.37em); }
+  to { clip-path: inset(0 -3px -3px); transform: translateY(0); }
+}
+
+@keyframes gate-light {
+  from { opacity: 0; transform: translateX(-16px); }
+  62% { opacity: 1; }
+  to { opacity: .7; transform: translateX(0); }
+}
+
+@keyframes gate-neck-morph {
+  0%, 100% {
+    d: path("M23 16C34 16 38 16 46 16C54 16 58 16 69 16L69 16C58 16 54 16 46 16C38 16 34 16 23 16Z");
+  }
+  42%, 52% {
+    d: path("M23 11C34 11 38 14 46 14C54 14 58 11 69 11L69 21C58 21 54 18 46 18C38 18 34 21 23 21Z");
+  }
+  76% {
+    d: path("M23 16C34 16 38 15 46 15C54 15 58 16 69 16L69 16C58 16 54 17 46 17C38 17 34 16 23 16Z");
+  }
+}
+
+@keyframes gate-neck-agent {
+  0%, 100% { transform: translateX(0); }
+  42%, 52% { transform: translateX(5px); }
+}
+
+@keyframes gate-neck-store {
+  0%, 100% { transform: translateX(0); }
+  42%, 52% { transform: translateX(-5px); }
+}
+
+@keyframes gate-receipt-mark {
+  0%, 49% { opacity: 0; transform: translateX(3px); }
+  57% { opacity: 1; }
+  100% { opacity: 1; transform: translateX(43px); }
+}
+
+@keyframes gate-token-stop {
+  0% { transform: translateX(0); }
+  65% { transform: translateX(18px); }
+  100% { transform: translateX(15px); }
+}
+
+@keyframes gate-rule-check {
+  0% { opacity: 0; transform: scaleX(0); }
+  42% { opacity: .72; }
+  72% { transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+
+@keyframes budget-amount-in {
+  from { transform: translateY(var(--budget-travel)); }
+  to { transform: translateY(0); }
+}
+
+@keyframes budget-amount-out {
+  from { opacity: .78; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(calc(var(--budget-travel) * -1)); }
+}
+
+@media (max-width: 25rem) and (prefers-reduced-motion: no-preference) {
+  .gate-motion-slot,
+  .gate-decision-motion {
+    min-width: 2.625rem;
+    width: 2.625rem;
+  }
+}

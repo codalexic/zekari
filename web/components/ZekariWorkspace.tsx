@@ -75,6 +75,10 @@ export function ZekariWorkspace() {
   const [mobilePanel, setMobilePanel] = useState<"mandate" | "gate" | "receipts">("gate");
   const [paused, setPaused] = useState(false);
   const [selectedAuditSeq, setSelectedAuditSeq] = useState<number | null>(null);
+  const [animatedDecisionSeq, setAnimatedDecisionSeq] = useState<number | null>(null);
+  const decisionMotionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAuditSeq = useRef(0);
+  const approvalInFlight = useRef<{ orderId: string; submittedAt: number } | null>(null);
   // Mandate state
   const [mandate, setMandate] = useState<Mandate | null>(null);
   const [mandateTx, setMandateTx] = useState<string | null>(null);
@@ -223,6 +227,30 @@ export function ZekariWorkspace() {
         return;
       }
 
+      const fresh = entry.seq > lastAuditSeq.current;
+      if (fresh) lastAuditSeq.current = entry.seq;
+
+      const submittedApproval = approvalInFlight.current;
+      const fromApproval = submittedApproval && entry.order_id === submittedApproval.orderId
+        && Date.now() - submittedApproval.submittedAt < 15_000;
+      const isDecision = entry.action === "pay"
+        ? entry.decision === "allow" || entry.decision === "block"
+        : entry.action === "approval_decision" && entry.decision === "block";
+
+      // Archive replay still updates the UI, but only an action from this workspace gets a motion cue.
+      if (fresh && isDecision && entry.order_id && !entry.order_id.startsWith("RT-")
+          && (activeTurnIdRef.current || fromApproval)) {
+        if (fromApproval) approvalInFlight.current = null;
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          if (decisionMotionTimer.current) clearTimeout(decisionMotionTimer.current);
+          setAnimatedDecisionSeq(entry.seq);
+          decisionMotionTimer.current = setTimeout(() => {
+            setAnimatedDecisionSeq(null);
+            decisionMotionTimer.current = null;
+          }, 760);
+        }
+      }
+
       setStreamState("live");
       setAuditEntries((prev) => {
         if (prev.some((p) => p.seq === entry.seq)) return prev;
@@ -306,6 +334,10 @@ export function ZekariWorkspace() {
     };
   }, [streamNonce, refreshMandate, refreshApprovals, runVerifyAudit, updateOrder]);
 
+  useEffect(() => () => {
+    if (decisionMotionTimer.current) clearTimeout(decisionMotionTimer.current);
+  }, []);
+
   async function handleCreateMandate(params: MandateParams, signWithPhantom: boolean) {
     setMandateActionBusy(true);
     setMandateActionError(null);
@@ -354,9 +386,12 @@ export function ZekariWorkspace() {
         signedTx = await signApprovalTransaction(built.tx);
         setApprovalStatusText(t.approval.stepSubmit);
       }
+      const approval = pendingApprovals.find((candidate) => candidate.approval_id === approvalId);
+      if (approval) approvalInFlight.current = { orderId: approval.order_id, submittedAt: Date.now() };
       await decideApproval(approvalId, approve, signedTx);
       await Promise.all([refreshApprovals(), refreshMandate()]);
     } catch (err) {
+      approvalInFlight.current = null;
       setApprovalError(err instanceof Error ? err.message : t.approval.decisionError);
     } finally {
       setApprovalBusy(false);
@@ -604,6 +639,8 @@ export function ZekariWorkspace() {
   function handleDemoResetDone() {
     handleStop();
     setSelectedAuditSeq(null);
+    setAnimatedDecisionSeq(null);
+    approvalInFlight.current = null;
     setTurns([]);
     setHistory([]);
     setPlan([]);
@@ -751,6 +788,7 @@ export function ZekariWorkspace() {
             onOpenOrder={handleOpenOrder}
             paymentEntries={paymentEntries}
             selectedEntry={inspected?.seq ?? null}
+            animatedDecisionSeq={animatedDecisionSeq}
             onInspect={inspectDecision}
             onEditMandate={editMandate}
             onShowMandate={() => focusPanel("mandate")}
@@ -819,7 +857,12 @@ export function ZekariWorkspace() {
         </aside>
       </main>
 
-      <nav aria-label={t.workspace.navigation} className="grid shrink-0 grid-cols-3 gap-1 border-t border-line bg-surface px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden">
+      <nav
+        aria-label={t.workspace.navigation}
+        data-active-panel={mobilePanel}
+        className="workspace-tabs relative isolate grid shrink-0 grid-cols-3 gap-1 border-t border-line bg-surface px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
+      >
+        <div className="workspace-tab-track" aria-hidden="true"><span /></div>
         {(["mandate", "gate", "receipts"] as const).map((panel) => (
           <button
             key={panel}
@@ -827,7 +870,7 @@ export function ZekariWorkspace() {
             aria-pressed={mobilePanel === panel}
             aria-controls={"workspace-" + panel}
             onClick={() => setMobilePanel(panel)}
-            className="flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-recess aria-pressed:bg-recess aria-pressed:text-ink"
+            className="relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-recess/45 aria-pressed:text-ink"
           >
             <WorkspaceIcon name={panel} />
             <span className="flex flex-wrap items-baseline justify-center gap-x-1">
