@@ -34,6 +34,37 @@ function buildServer() {
     async (input) => reply(await tools.checkout(input)),
   );
 
+  server.registerTool(
+    "get_mandate",
+    { description: "The owner's signed limits: budget, spent, remaining, shops, categories, approval threshold, expiry. Amounts in tetri plus *_text in lari.", inputSchema: {} },
+    async () => reply(await tools.getMandate()),
+  );
+
+  server.registerTool(
+    "pay",
+    {
+      description:
+        "Pay for an order created by checkout. Above the approval threshold returns NEEDS_APPROVAL with approval_id; then call wait_for_approval.",
+      inputSchema: { order_id: z.string(), pay_to: z.string().optional() },
+    },
+    async (input) => reply(await tools.pay(input)),
+  );
+
+  server.registerTool(
+    "wait_for_approval",
+    {
+      description: "Wait up to 45 s for the owner to approve. Returns status pending if they haven't decided yet: call it again.",
+      inputSchema: { approval_id: z.string() },
+    },
+    async (input) => reply(await tools.waitForApproval(input)),
+  );
+
+  server.registerTool(
+    "track_order",
+    { description: "Order status and escrow state.", inputSchema: { order_id: z.string() } },
+    async (input) => reply(await tools.trackOrder(input)),
+  );
+
   return server;
 }
 
