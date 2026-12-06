@@ -8,7 +8,7 @@ Hackathon project: a Georgian shopping agent whose spending is capped by a Solan
 - `gateway/` (4000): Probo Shield. MCP server, mandate checks, signer, audit log, TBC mock.
 - `merchants/` (4100): the two shops. UCP REST, 402 checkout, courier timer.
 - `web/` (3000): Next.js UI, agent loop, refunds.
-- `program/`: probo_vault, Anchor.
+- `program/`: probo_vault, Anchor, built and deployed in Solana Playground (browser), source + IDL committed here.
 
 ## Rules
 
@@ -36,29 +36,41 @@ Hackathon project: a Georgian shopping agent whose spending is capped by a Solan
 
 **Know who you work for.** `CLAUDE.local.md` (gitignored) says who you work for, e.g. `I am P2 (Gigi)`. If it's missing, ask the human before doing anything.
 
-### Start of every session
+### Where progress lives
 
-1. `git fetch origin && git status`. Work on your own branch, rebased on `origin/main`.
-2. Read your task file, then the PLAN.md sections it points to. Skim the other two task files and `gh pr list` to see where the team is.
-3. Take the first unchecked task in your file. Don't start a task that belongs to someone else; if you're blocked, write it under "Blocked / needs" in your task file and tell the human.
+- **Every task is a GitHub issue**, labelled with its owner (`alex`, `gigi`, `khatia`) and in a milestone per gate (`Gate 1: MVP on mock chain`, `Gate 2: real product`, `Gate 3: depth`). The milestone page shows each gate's % done.
+- The same task is a line `- [ ] #N …` in the owner's task file, with the detail. The issue is closed by the PR that does it (`Closes #N`), and the box is ticked in that same PR.
+- Asking a teammate for something = an issue labelled `needs` + **their** name, saying exactly what you need and why. Note it under "Blocked / needs" in your task file.
 
-### Git and GitHub
+### The loop (when the human says "start" / "დაიწყე", run this until the human stops you)
 
-- `main` must always work: `pnpm typecheck` passes and `pnpm dev` starts. Once `scripts/smoke.ts` exists, it passes too.
-- One branch per task: `p1/pay-tool`, `p2/chat-ui`, `p3/courier`. Keep branches short (one task, an hour or two at most).
-- Before pushing: `git fetch && git rebase origin/main`, then `pnpm typecheck`. Fix conflicts by keeping both sides' intent, then re-run typecheck.
-- Push and open a PR with `gh pr create`. Title in commit style. Body: which task (e.g. `A4 pay`), what changed, how you tested it.
-- **Agents never merge.** The human glances at it and runs `gh pr merge --squash --delete-branch`. After any merge, everyone rebases.
-- Commit messages: short, lowercase, like the history (`add pay tool with mandate checks`).
+1. **Sync:** `git checkout main && git pull`, then `pnpm i` if `pnpm-lock.yaml` changed.
+2. **Look around (1 minute):** `gh issue list --label needs --label <you> --state open` (requests for you, these come first), `gh issue list --milestone "<current gate>" --state open`, `gh pr list`. Your current gate is the lowest gate that still has your open issues.
+3. **Pick:** the first unchecked `#N` line in your task file whose issue is open, unless a `needs` issue for you is open (do that first). Comment on the issue: `started by <you>'s agent`.
+4. **Branch:** `git checkout -b <you>/<N>-<short-name>` (e.g. `alex/6-pay-tool`).
+5. **Build** only inside your own files (task file "Files you own"). If you need something from a teammate that isn't merged yet, put a small stub on your side, open a `needs` issue for them, and keep going.
+6. **Check:** `pnpm typecheck`; run what you built (`pnpm dev`, curl it, `pnpm smoke` once it exists). Tick the box in your task file.
+7. **Ship:** commit (short, lowercase, like the history), `git fetch && git rebase origin/main`, `pnpm typecheck` again, `git push -u origin HEAD`, then `gh pr create` with title in commit style and body: `Closes #N`, what changed, how you tested it.
+8. **Merge:** wait for CI (`gh pr checks --watch`). Green → `gh pr merge --squash --delete-branch`. Red → fix and push again.
+   - **Don't merge yourself, ask your human**, if the PR changes `packages/shared`, root config (`package.json`, `pnpm-workspace.yaml`, `.github/`, `CLAUDE.md`, `PLAN.md`), or another owner's files.
+9. Go back to 1. When your gate is done, say so to your human in one line and move to the next gate.
+
+Stop and ask your human only for: a change to shared contracts, a decision the plan doesn't cover, something destructive, or a blocker you can't stub around.
+
+### Git rules
+
+- `main` must always work: CI (`pnpm typecheck`) green, `pnpm dev` starts. Once `scripts/smoke.ts` exists, it passes too.
+- Small PRs: one issue per PR, merged within an hour or two. Push early so teammates see progress.
+- Rebase conflicts: keep both sides' intent, re-run typecheck. `pnpm-lock.yaml` conflict: take `main`'s version, run `pnpm i`, commit the result.
+- Always commit `pnpm-lock.yaml` with a dependency change.
 - Never force-push `main`. Never commit `.env`, keypairs or API keys.
 
 ### Ownership, so we don't collide
 
-- Only edit files your task file lists as yours. Need a change in someone else's file? Ask the human, or make it a tiny separate PR and say so in the body.
-- `packages/shared` is frozen. Additions only, in a small PR of their own, announced to the team. Never rename or remove anything.
-- `gateway/src/server.ts` is shared: only add one `app.use(...)` line for your router. Expect trivial rebase conflicts there.
-- Tick boxes only in your own task file and commit that with the work. Then the status in git is always true.
+- Only edit files your task file lists as yours. Need a change in someone else's file? Open a `needs` issue for them.
+- `packages/shared` is frozen. Additions only, in a small PR of their own that the human merges. Never rename or remove anything.
+- `gateway/src/server.ts` is shared: only add one `app.use(...)` line for your router.
 
 ### Definition of done for a task
 
-Code runs with `MOCK_CHAIN=true`, every gateway decision writes an audit row, every external call has a timeout, fakes have `// MOCK:` plus a README line, typecheck is green, the PR is open, and the box is ticked.
+Code runs with `MOCK_CHAIN=true`, every gateway decision writes an audit row, every external call has a timeout, fakes have `// MOCK:` plus a README line, CI is green, the PR says `Closes #N`, the box is ticked, and the PR is merged.
