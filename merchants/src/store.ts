@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Product, Rail, Shop } from "@probo/shared";
+import type { Product, Rail, Shop } from "@zekari/shared";
 import { poisonedDescription } from "./poison.js";
 
 type Catalog = { rail: Rail; products: Product[] };

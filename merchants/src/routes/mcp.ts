@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { SHOPS } from "@probo/shared";
+import { SHOPS } from "@zekari/shared";
 import { getProduct, search } from "../store.js";
 import { checkout } from "../orders.js";
 
@@ -10,7 +10,7 @@ const reply = (data: unknown) => ({ content: [{ type: "text" as const, text: JSO
 const fail = (error: string) => ({ ...reply({ error }), isError: true });
 
 function buildServer() {
-  const server = new McpServer({ name: "probo-merchants", version: "0.1.0" });
+  const server = new McpServer({ name: "zekari-merchants", version: "0.1.0" });
 
   for (const shop of SHOPS) {
     server.registerTool(

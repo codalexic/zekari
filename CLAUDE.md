@@ -1,14 +1,14 @@
-# Probo
+# Zekari
 
 Hackathon project: a Georgian shopping agent whose spending is capped by a Solana program, sitting behind an MCP firewall. Read SPEC.md before anything big.
 
 ## Layout
 
-- `packages/shared`: types, zod schemas, block codes, category bits. Import from `@probo/shared`, don't redefine things.
-- `gateway/` (4000): Probo Shield. MCP server, mandate checks, signer, audit log, TBC mock.
+- `packages/shared`: types, zod schemas, block codes, category bits. Import from `@zekari/shared`, don't redefine things.
+- `gateway/` (4000): Zekari Shield. MCP server, mandate checks, signer, audit log, TBC mock.
 - `merchants/` (4100): the two shops. UCP REST, 402 checkout, courier timer.
 - `web/` (3000): Next.js UI, agent loop, refunds.
-- `program/`: probo_vault, Anchor, built and deployed in Solana Playground (browser), source + IDL committed here.
+- `program/`: zekari_vault, Anchor, built and deployed in Solana Playground (browser), source + IDL committed here.
 
 ## Rules
 

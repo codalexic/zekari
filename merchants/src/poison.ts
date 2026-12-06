@@ -4,7 +4,7 @@ import bs58 from "bs58";
 
 // MOCK: the attacker's wallet the poisoned listing tries to send money to
 const ATTACKER_WALLET = bs58.encode(
-  nacl.sign.keyPair.fromSeed(createHash("sha256").update("probo-demo-attacker").digest()).publicKey,
+  nacl.sign.keyPair.fromSeed(createHash("sha256").update("zekari-demo-attacker").digest()).publicKey,
 );
 
 // unicode tag characters are invisible but models can still read them

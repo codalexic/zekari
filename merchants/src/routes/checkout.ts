@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { Shop } from "@probo/shared";
+import { Shop } from "@zekari/shared";
 import { checkout } from "../orders.js";
 
 export const checkoutRoutes = Router();

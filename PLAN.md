@@ -1,6 +1,6 @@
-# Probo build plan
+# Zekari build plan
 
-How we finish Probo. SPEC.md says *what* to build; this file says *in what order, who, and how we know it's done*. Update the checkboxes as you go.
+How we finish Zekari. SPEC.md says *what* to build; this file says *in what order, who, and how we know it's done*. Update the checkboxes as you go.
 
 **Team decision: the product comes first.** We build a finished, working product. The video, slides and submission come after it, from a product that already works (§11).
 
@@ -50,7 +50,7 @@ Done when: `pnpm i && pnpm dev && pnpm typecheck` pass on Windows and macOS.
 
 ---
 
-## 3. Contracts in `@probo/shared` (done, now frozen: additions only)
+## 3. Contracts in `@zekari/shared` (done, now frozen: additions only)
 
 Everyone builds against these, so they land before the parallel work starts. Additions only; don't rename existing types.
 
@@ -201,7 +201,7 @@ Done when (A): `scripts/smoke.ts` (below) passes against MOCK_CHAIN with no LLM 
 
 ### B. Web: UI and agent loop
 
-**B1. Scaffold** `web/`: Next.js 14 app router, Tailwind, Space Grotesk + Inter via `next/font`, colour tokens from SPEC. `package.json` with `dev` (port 3000) and `typecheck` scripts. Depends on `@probo/shared` (`transpilePackages: ["@probo/shared"]`).
+**B1. Scaffold** `web/`: Next.js 14 app router, Tailwind, Space Grotesk + Inter via `next/font`, colour tokens from SPEC. `package.json` with `dev` (port 3000) and `typecheck` scripts. Depends on `@zekari/shared` (`transpilePackages: ["@zekari/shared"]`).
 
 **B2. Agent route**: `web/app/api/agent/route.ts` (`runtime = "nodejs"`)
 
@@ -228,7 +228,7 @@ Done when (A): `scripts/smoke.ts` (below) passes against MOCK_CHAIN with no LLM 
 **B4. Layout**: `web/app/page.tsx`, three columns, one screen, phone-width safe.
 
 - [ ] Left: `MandateForm` (prefilled with the demo values) → `MandateCard` (budget bar spent/total, category chips, shops, threshold, expiry countdown, Revoke).
-- [ ] Middle: `Chat` (Georgian), `PlanChecklist`, `ProductCard` (image, price ₾, shop, red "Probo Shield-მა დაბლოკა" badge when quarantined), `PickCard`.
+- [ ] Middle: `Chat` (Georgian), `PlanChecklist`, `ProductCard` (image, price ₾, shop, red "Zekari Shield-მა დაბლოკა" badge when quarantined), `PickCard`.
 - [ ] Right: `ShieldFeed` from `GET /audit/stream`: green allow, red block (with code), amber approval, tx link (devnet explorer, hidden for `MOCK_` sigs). Chain-intact badge from `/audit/verify`.
 - [ ] `ApprovalModal`: opens on an `approval` audit row. Mock / DEMO_OWNER: Approve/Reject buttons. Real: `build` → `window.phantom.solana.signTransaction` → `decision`.
 - [ ] `OrderDrawer`: Funded → Shipped → Delivered → Released/Refunded timeline, refund-window countdown, "პრობლემის შეტყობინება" (Report a problem) → photo upload → `POST /refunds`.
@@ -238,9 +238,9 @@ Done when (A): `scripts/smoke.ts` (below) passes against MOCK_CHAIN with no LLM 
 
 Done when (B): the demo script (§6) runs from the browser in MOCK_CHAIN mode.
 
-### C. Program: `probo_vault` (Anchor, devnet)
+### C. Program: `zekari_vault` (Anchor, devnet)
 
-**Build it in Solana Playground** (beta.solpg.io): a browser IDE with a built-in devnet wallet, airdrop and one-click deploy. No local Rust/Anchor install, so Windows is not a problem. Commit the source to `program/programs/probo_vault/src/lib.rs` and the exported IDL to `program/idl/probo_vault.json`, and write the program ID into `.env`. Fallback if Anchor deploy fails: SPL delegation + gateway-only checks (say so in README).
+**Build it in Solana Playground** (beta.solpg.io): a browser IDE with a built-in devnet wallet, airdrop and one-click deploy. No local Rust/Anchor install, so Windows is not a problem. Commit the source to `program/programs/zekari_vault/src/lib.rs` and the exported IDL to `program/idl/zekari_vault.json`, and write the program ID into `.env`. Fallback if Anchor deploy fails: SPL delegation + gateway-only checks (say so in README).
 
 - [ ] **C1. Accounts.** `Mandate` (fields per SPEC + `bump`), PDA `["mandate", owner, id.to_le_bytes()]`; vault = ATA of the mandate PDA for the mGEL mint. `Escrow` { mandate, order_id, merchant, amount, category, cart_hash [u8;32], state, delivered_at, bump }, PDA `["escrow", mandate, order_id.to_le_bytes()]`. `RailSpend` can reuse `Escrow` with states RailRecorded/RailVoided and no tokens.
 - [ ] **C2. Shared check fn** used by `pay` and `record_rail_spend`, same order as the mock: revoked → expired → merchant in `merchants` → category bit in `categories` → `amount ≤ max_per_tx` → `spent + amount ≤ max_total` → `amount > approval_threshold` requires the owner as signer (optional signer account).
@@ -393,7 +393,7 @@ Each one needs a clear Georgian message in the chat and a feed row; the README l
 
 ### E2. Contracts to complete (Gate 2, Alex)
 
-- **PaymentMandate**: after a successful `pay`, the gateway builds `{ type: "PaymentMandate", mandate_id, order_id, rail, agent_initiated: true, human_approved, tx_sig }`, stores it on the Order and returns it from `pay` and `track_order`. Add the type to `@probo/shared` (an addition).
+- **PaymentMandate**: after a successful `pay`, the gateway builds `{ type: "PaymentMandate", mandate_id, order_id, rail, agent_initiated: true, human_approved, tx_sig }`, stores it on the Order and returns it from `pay` and `track_order`. Add the type to `@zekari/shared` (an addition).
 - **`anchor_tx`** on audit rows: the Memo tx signature that anchored this row's chain head (null for mock or unanchored rows). Needed by W2.
 - On real chain, merchants read the **Escrow PDA directly** in `/ucp/orders/:id/confirm` instead of asking the gateway (Khatia). Keep the gateway route for mock mode.
 

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { canonicalJson, type AuditEntry } from "@probo/shared";
+import { canonicalJson, type AuditEntry } from "@zekari/shared";
 
 const db = new DatabaseSync(process.env.AUDIT_DB || "audit.sqlite");
 db.exec(`CREATE TABLE IF NOT EXISTS audit (seq INTEGER PRIMARY KEY, entry TEXT NOT NULL)`);

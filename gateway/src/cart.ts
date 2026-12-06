@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import { canonicalJson, type CartMandate, type Shop } from "@probo/shared";
+import { canonicalJson, type CartMandate, type Shop } from "@zekari/shared";
 import { getProduct } from "./merchants.js";
 
 // MOCK: the demo shop keys; set <SHOP>_PUBKEY when the shops use real keys
 const TRUSTED: Record<Shop, string> = {
-  techhub: process.env.TECHHUB_PUBKEY || "FnFombT482MfCyXiALiRvHgviu7s4XaF8AUhiqK4bJ9V",
-  saxli: process.env.SAXLI_PUBKEY || "2zXNqiBHYWEnz4dYSY4yUyiFk1fSmus13WzLfSa78tyg",
+  techhub: process.env.TECHHUB_PUBKEY || "HUhLeWekvnx4MxZaCLMdxtUN5i3TcA8AwXqprcBjQ3Wq",
+  saxli: process.env.SAXLI_PUBKEY || "F1W4FR1Zzcq8e7fjC442rhvUQ5pxUfvTVVswSrxUxMgM",
 };
 
 function validSignature(cart: CartMandate) {

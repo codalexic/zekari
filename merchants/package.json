@@ -1,5 +1,5 @@
 {
-  "name": "@probo/merchants",
+  "name": "@zekari/merchants",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@probo/shared": "workspace:*",
+    "@zekari/shared": "workspace:*",
     "bs58": "^6.0.0",
     "express": "^5.3.0",
     "tweetnacl": "^1.0.3",

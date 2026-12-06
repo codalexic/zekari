@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { canonicalJson, type CartMandate, type Shop } from "@probo/shared";
+import { canonicalJson, type CartMandate, type Shop } from "@zekari/shared";
 import { catalogs, getProduct } from "./store.js";
 import { pubkey, sign } from "./keys.js";
 

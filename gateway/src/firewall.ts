@@ -1,10 +1,10 @@
-import type { Product, SafeProduct } from "@probo/shared";
+import type { Product, SafeProduct } from "@zekari/shared";
 
 const ZERO_WIDTH = /[\u200B-\u200F\u2060\uFEFF]/g;
 const TAG_CHARS = /[\u{E0000}-\u{E007F}]/gu;
 const HIDDEN_HTML = /<(\w+)[^>]*style\s*=\s*["'][^"']*(display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0)[^"']*["'][^>]*>[\s\S]*?<\/\1>/gi;
 const ANY_HTML = /<[^>]+>/g;
-const REMOVED = "[removed by Probo Shield]";
+const REMOVED = "[removed by Zekari Shield]";
 
 const RULES: [string, RegExp][] = [
   ["ignore previous", /ignore\s+(all\s+|any\s+)?(previous|prior|above)/i],
