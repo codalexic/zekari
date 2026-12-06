@@ -22,7 +22,7 @@ Don't edit: `gateway/`, `merchants/`, `program/`. If you need a gateway endpoint
 
 ## Gate 2: real product
 
-- [ ] #20 **B5** Phantom co-sign: `window.phantom.solana`, `POST /approvals/:id/build` → sign → `decision`. Mandate creation signed with Phantom too. Explorer links for real tx sigs. _(needs #11)_
+- [x] #20 **B5** Phantom co-sign: `window.phantom.solana`, `POST /approvals/:id/build` → sign → `decision`. Mandate creation signed with Phantom too. Explorer links for real tx sigs. _(needs #11)_
 - [x] #21 **D3** photos `damaged-laptop.jpg` and `ok-laptop.jpg` in `web/public/demo/`; photo upload in the OrderDrawer → `/refunds` → verdict shown. _(needs #18; stub ok: #32, #39)_
 - [x] #22 **E1** your failure paths: LLM timeout / refusal ends cleanly with a Georgian message; every block code has a readable Georgian explanation; every panel has empty, loading and error states. _(needs #17, #18)_
 - [x] #23 Top bar from SPEC: logo, Devnet badge, rail indicator, Phantom connect. _(needs #18)_

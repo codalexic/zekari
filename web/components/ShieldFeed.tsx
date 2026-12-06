@@ -172,7 +172,7 @@ export function ShieldFeed({
             const style = DECISION_STYLE[entry.decision];
             const blockCode = findBlockCode(entry.reason);
             const explained = blockCode ? BLOCK_EXPLANATIONS[blockCode] : null;
-            const tx = extractTxSig(entry.reason);
+            const tx = entry.anchor_tx || extractTxSig(entry.reason);
             const realTx = isRealSolanaTx(tx);
 
             return (
