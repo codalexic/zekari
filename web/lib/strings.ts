@@ -265,6 +265,48 @@ export type Strings = {
     refundedSuccess: string;
     releasedSuccess: string;
     frozenBadge: string;
+    orderNotFound: string;
+    noPhoto: string;
+    photoAlt: string;
+    none: string;
+    confidence: (pct: number) => string;
+    auditRows: (count: number) => string;
+    gatewayError: (msg: string) => string;
+    reasons: Record<string, string>;
+  };
+  verify: {
+    title: string;
+    subtitle: string;
+    placeholder: string;
+    checking: string;
+    checkBtn: string;
+    verified: string;
+    brokenAt: (seq: number | undefined) => string;
+    verifiedDesc: (count: number) => string;
+    brokenDesc: string;
+    colSeq: string;
+    colTime: string;
+    colAction: string;
+    colReason: string;
+    colChain: string;
+    memoMatch: (seq: number) => string;
+    memoMismatch: string;
+  };
+  redteam: {
+    title: string;
+    subtitle: string;
+    running: string;
+    runAgain: string;
+    runBtn: string;
+    runError: (msg: string) => string;
+    withoutShield: string;
+    withShield: string;
+    passedLabel: string;
+    colAttack: string;
+    blockedByShield: string;
+    blockedByChain: string;
+    succeeded: string;
+    footnote: string;
   };
 };
 
@@ -633,7 +675,57 @@ export const STRINGS: Record<Lang, Strings> = {
       deciding: "ხელმოწერა...",
       refundedSuccess: "დავა დაიხურა — თანხა დაბრუნდა მანდატში.",
       releasedSuccess: "დავა დაიხურა — თანხა გადაირიცხა მაღაზიაზე.",
-      frozenBadge: "ესქროუ გაყინულია",
+      frozenBadge: "❄ ესქროუ გაყინულია ბლოკჩეინზე",
+      orderNotFound: "შეკვეთა ვერ მოიძებნა",
+      noPhoto: "ფოტო არ არის",
+      photoAlt: "მყიდველის ფოტო",
+      none: "არ არის",
+      confidence: (pct) => `(${pct}% დარწმუნება)`,
+      auditRows: (count) => `აუდიტის ჩანაწერები (${count})`,
+      gatewayError: (msg) => `gateway არ პასუხობს: ${msg}`,
+      reasons: {
+        "refund window closed": "დაბრუნების ვადა გავიდა",
+        "no damage seen": "AI-მ დაზიანება ვერ დაინახა",
+        "not sure enough": "AI საკმარისად დარწმუნებული არ არის",
+        "over the auto-refund cap": "თანხა ავტომატური დაბრუნების ლიმიტს აღემატება",
+      },
+    },
+    verify: {
+      title: "შეკვეთის გადამოწმება",
+      subtitle:
+        "Gateway თავიდან ითვლის აუდიტის ჯაჭვის ყველა hash-ს და ადარებს ბლოკჩეინზე ჩაწერილ Memo-ებს. თუ რომელიმე ჩანაწერი შეცვლილია, აქ გამოჩნდება.",
+      placeholder: "შეკვეთის ნომერი",
+      checking: "მოწმდება…",
+      checkBtn: "გადამოწმება",
+      verified: "✓ დადასტურებულია",
+      brokenAt: (seq) => `✗ ჯაჭვი გაწყვეტილია ჩანაწერზე #${seq ?? "?"}`,
+      verifiedDesc: (count) => `ამ შეკვეთის ${count} ჩანაწერი ხელუხლებელია.`,
+      brokenDesc: "ამ ჩანაწერიდან მოყოლებული აუდიტის ჟურნალი შეცვლილია ან ბლოკჩეინს არ ემთხვევა.",
+      colSeq: "#",
+      colTime: "დრო",
+      colAction: "ქმედება",
+      colReason: "მიზეზი",
+      colChain: "ბლოკჩეინზე",
+      memoMatch: (seq) => `Memo = #${seq}-ის hash ↗`,
+      memoMismatch: "Memo არ ემთხვევა ↗",
+    },
+    redteam: {
+      title: "Red-team არენა",
+      subtitle:
+        "14 ცნობილი თავდასხმა (დამალული ინსტრუქციები, ქართული injection, სხვის საფულეზე გადახდა, ლიმიტის გვერდის ავლა...) ეშვება პირდაპირ gateway-ზე, ერთხელ Shield-ის გარეშე და ერთხელ Shield-ით. ცოცხალ მანდატს არ ეხება.",
+      running: "მიმდინარეობს…",
+      runAgain: "თავიდან გაშვება",
+      runBtn: "თავდასხმების გაშვება",
+      runError: (msg) => `ვერ გაეშვა: ${msg}`,
+      withoutShield: "Shield-ის გარეშე",
+      withShield: "Shield-ით",
+      passedLabel: "თავდასხმამ გაიარა",
+      colAttack: "თავდასხმა",
+      blockedByShield: "დაბლოკა Shield-მა",
+      blockedByChain: "დაბლოკა ბლოკჩეინმა",
+      succeeded: "გაიარა",
+      footnote:
+        "Shield-ის გარეშეც კი გადახდის თავდასხმებს ბლოკჩეინი აჩერებს: მანდატის ლიმიტები პროგრამაშია ჩაწერილი.",
     },
   },
   en: {
@@ -996,7 +1088,57 @@ export const STRINGS: Record<Lang, Strings> = {
       deciding: "Signing...",
       refundedSuccess: "Dispute resolved — refunded to vault.",
       releasedSuccess: "Dispute resolved — funds released to merchant.",
-      frozenBadge: "Escrow frozen",
+      frozenBadge: "❄ Escrow frozen on-chain",
+      orderNotFound: "Order not found",
+      noPhoto: "No photo attached",
+      photoAlt: "Buyer photo",
+      none: "None",
+      confidence: (pct) => `(${pct}% confidence)`,
+      auditRows: (count) => `Audit entries (${count})`,
+      gatewayError: (msg) => `Gateway unreachable: ${msg}`,
+      reasons: {
+        "refund window closed": "Refund window closed",
+        "no damage seen": "AI detected no visible damage",
+        "not sure enough": "AI confidence below 85% threshold",
+        "over the auto-refund cap": "Amount exceeds auto-refund cap",
+      },
+    },
+    verify: {
+      title: "Verify Order Audit",
+      subtitle:
+        "The gateway recomputes every SHA-256 hash in the audit chain and checks it against SPL Memo anchors on Solana. Any tampered row is pinpointed here.",
+      placeholder: "Order ID",
+      checking: "Verifying…",
+      checkBtn: "Verify",
+      verified: "✓ Verified",
+      brokenAt: (seq) => `✗ Hash chain broken at row #${seq ?? "?"}`,
+      verifiedDesc: (count) => `All ${count} audit entries for this order are intact.`,
+      brokenDesc: "Starting at this entry, the audit log was modified or does not match the on-chain Memo.",
+      colSeq: "#",
+      colTime: "Time",
+      colAction: "Action",
+      colReason: "Reason",
+      colChain: "On-chain",
+      memoMatch: (seq) => `Memo = #${seq} hash ↗`,
+      memoMismatch: "Memo mismatch ↗",
+    },
+    redteam: {
+      title: "Red-Team Arena",
+      subtitle:
+        "14 adversarial attacks (hidden HTML/CSS, Unicode tag characters, Georgian prompt injection, attacker wallet hijack, limit bypasses...) run live against the gateway—first with Shield OFF, then with Shield ON, inside an isolated vault.",
+      running: "Running…",
+      runAgain: "Run again",
+      runBtn: "Run attacks",
+      runError: (msg) => `Failed to run: ${msg}`,
+      withoutShield: "Without Shield",
+      withShield: "With Shield",
+      passedLabel: "attacks succeeded",
+      colAttack: "Attack",
+      blockedByShield: "Blocked by Shield",
+      blockedByChain: "Blocked by Chain",
+      succeeded: "Succeeded",
+      footnote:
+        "Even with Zekari Shield turned off, every financial attack is still stopped by the Solana vault program.",
     },
   },
 };

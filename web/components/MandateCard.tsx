@@ -22,7 +22,7 @@ export function MandateCard({
   onRevoke: () => Promise<void>;
   onNewMandate: () => void;
 }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -98,7 +98,7 @@ export function MandateCard({
       <div className="flex items-center justify-between rounded-xl border border-ink/12 bg-paper/70 px-3 py-2 text-xs">
         <span className="text-muted">{t.mandateCard.expiresIn}</span>
         <span className="font-display font-bold tabular-nums text-ink">
-          {expired ? t.mandateCard.expiredText : formatCountdown(expiresMs)}
+          {expired ? t.mandateCard.expiredText : formatCountdown(expiresMs, lang)}
         </span>
       </div>
 
