@@ -6,7 +6,7 @@ import { charge } from "./rails/tbc.js";
 import { approvals, carts, orders, settings } from "./state.js";
 
 const MERCHANTS = process.env.MERCHANTS_URL || `http://localhost:${PORTS.merchants}`;
-export const APPROVAL_TTL_MS = 5 * 60_000;
+export const APPROVAL_TTL_MS = Number(process.env.APPROVAL_TTL_MS || 5 * 60_000);
 
 export type PayResult = { order_id: string; rail: Rail; tx: string; status: "funded" };
 
@@ -52,7 +52,13 @@ export async function pay(input: { order_id: string; pay_to?: string }, ownerSig
   if (!(Date.parse(cart.expires_at) > Date.now())) return block("pay", order_id, "PRICE_MISMATCH", "cart expired, checkout again", input);
 
   // 2. Shield on: our own copy of the program's checks, with readable reasons
-  const mandate = await vault.getMandate();
+  let mandate;
+  try {
+    mandate = await vault.getMandate();
+  } catch (err) {
+    const { code, reason } = toBlock(err);
+    return block("pay", order_id, code, reason, input);
+  }
   if (settings.shield) {
     if (!mandate) return block("pay", order_id, "INTERNAL_ERROR", "no mandate yet, ask the owner to sign one", input);
     if (mandate.revoked) return block("pay", order_id, "MANDATE_REVOKED", "the owner revoked the mandate", input);
@@ -106,6 +112,8 @@ export async function pay(input: { order_id: string; pay_to?: string }, ownerSig
 export function expireIfStale(a: Approval) {
   if (a.status === "pending" && Date.now() - Date.parse(a.created_at) > APPROVAL_TTL_MS) {
     a.status = "expired";
+    const order = orders.get(a.order_id);
+    if (order) order.status = "declined";
     audit({ actor: "gateway", action: "approval_expired", decision: "block", reason: `APPROVAL_REJECTED: approval_id=${a.approval_id} timed out`, order_id: a.order_id });
   }
 }

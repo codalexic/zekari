@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { CATEGORIES, categoryMask, type EscrowState, type Mandate } from "@zekari/shared";
 import { REFUND_WINDOW_S, SHOP_KEYS, VaultError } from "./errors.js";
 import type { Vault } from "./index.js";
+import { settings } from "../state.js";
 
 type Escrow = { order_id: string; merchant: string; amount: number; category: string; state: EscrowState; delivered_at?: number };
 
@@ -40,7 +41,10 @@ function escrow(order_id: string, ...states: EscrowState[]): Escrow {
   return e;
 }
 
-export const mockVault: Vault = {
+// MOCK: with settings.chainDown every call hangs, like an RPC that stopped answering; index.ts times it out
+const hang = () => (settings.chainDown ? new Promise<never>(() => {}) : Promise.resolve());
+
+const vaultImpl: Vault = {
   async createMandate(p, owner) {
     mandate = {
       ...p,
@@ -118,3 +122,7 @@ export const mockVault: Vault = {
     return e ? { state: e.state, amount: e.amount } : null;
   },
 };
+
+export const mockVault = Object.fromEntries(
+  Object.entries(vaultImpl).map(([k, fn]) => [k, async (...a: unknown[]) => (await hang(), (fn as Function)(...a))]),
+) as unknown as Vault;

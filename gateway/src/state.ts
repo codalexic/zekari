@@ -7,7 +7,8 @@ export const approvals = new Map<string, Approval>(); // approval_id → approva
 export const approvalResults = new Map<string, ToolResult>(); // approval_id → the pay result after approve
 
 // Khatia's demo routes flip these
-export const settings = { shield: process.env.SHIELD !== "off", declineNextTbc: false };
+// chainDown: MOCK of an RPC outage, the mock chain stops answering
+export const settings = { shield: process.env.SHIELD !== "off", declineNextTbc: false, chainDown: false };
 
 export function reset() {
   carts.clear();
@@ -16,4 +17,5 @@ export function reset() {
   approvalResults.clear();
   settings.shield = process.env.SHIELD !== "off";
   settings.declineNextTbc = false;
+  settings.chainDown = false;
 }
