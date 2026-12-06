@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { carts } from "../orders.js";
 import { getEscrow, notify } from "../gateway.js";
+import { getEscrowOnChain } from "../chain.js";
 import * as courier from "../courier.js";
 
 export const orderRoutes = Router();
@@ -19,7 +20,14 @@ orderRoutes.post("/orders/:id/confirm", async (req, res) => {
   }
 
   // don't ship until the money is actually locked for us
-  const escrow = await getEscrow(cart.order_id);
+  // real chain: read it ourselves; MOCK: the mock chain lives in the gateway, so ask it
+  let escrow;
+  try {
+    escrow = process.env.MOCK_CHAIN === "false" ? await getEscrowOnChain(cart.shop, cart.order_id) : await getEscrow(cart.order_id);
+  } catch (err) {
+    res.status(503).json({ error: `can't read the escrow: ${(err as Error).message}` });
+    return;
+  }
   const want = cart.rail === "solana-escrow" ? "Funded" : "RailRecorded";
   if (!escrow || escrow.state !== want || escrow.amount !== cart.total) {
     const got = escrow ? `${escrow.state} ${escrow.amount}` : "no escrow";
