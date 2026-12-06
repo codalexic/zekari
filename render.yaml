@@ -1,0 +1,25 @@
+# Render blueprint: gateway + shops as one free web service (see scripts/start-backend.sh).
+# The web UI goes on Vercel (root directory: web). Mock chain and mock TBC only: no real money.
+services:
+  - type: web
+    name: zekari-gateway
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter "@zekari/gateway..." --filter "@zekari/merchants..."
+    startCommand: sh scripts/start-backend.sh
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22.13.0"
+      - key: MOCK_CHAIN
+        value: "true"
+      - key: DEMO_OWNER
+        value: "true"
+      - key: SHIELD
+        value: "on"
+      - key: COURIER_AUTO
+        value: "true"
+      - key: AUTO_REFUND_CAP
+        value: "200000"
+      - key: ANTHROPIC_API_KEY # classifier + vision; empty = rules only and the demo photo verdicts
+        sync: false
