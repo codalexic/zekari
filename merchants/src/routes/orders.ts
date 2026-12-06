@@ -5,7 +5,7 @@ import * as courier from "../courier.js";
 
 export const orderRoutes = Router();
 
-const confirmed = new Set<string>();
+export const confirmed = new Set<string>();
 
 orderRoutes.post("/orders/:id/confirm", async (req, res) => {
   const cart = carts.get(req.params.id);

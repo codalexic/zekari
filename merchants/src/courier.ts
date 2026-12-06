@@ -26,3 +26,12 @@ export function trigger(order_id: string, event: CourierEvent) {
   }
   return send(order_id, event);
 }
+
+// merchant didn't ship, or /demo/reset
+export function cancel(order_id?: string) {
+  for (const [id, t] of timers) {
+    if (order_id && id !== order_id) continue;
+    t.forEach(clearTimeout);
+    timers.delete(id);
+  }
+}
