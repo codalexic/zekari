@@ -78,6 +78,7 @@ export function Chat({
   const [atLatest, setAtLatest] = useState(true);
   const followLatest = useRef(true);
   const threadRef = useRef<HTMLDivElement>(null);
+  const approvalRegionRef = useRef<HTMLDivElement>(null);
   const latestPayment = paymentEntries.at(-1)?.seq;
   const hasPendingRequest = pendingRequest !== null;
   const hasTimeline = turns.length > 0 || paymentEntries.length > 0 || hasPendingRequest;
@@ -120,6 +121,16 @@ export function Chat({
     thread.scrollTo({ top: thread.scrollHeight, behavior: reducedMotion ? "auto" : "smooth" });
   }
 
+  function reviewApproval() {
+    const request = approvalRegionRef.current?.querySelector<HTMLElement>("[data-approval-request]");
+    if (!request) return;
+    request.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+    request.focus({ preventScroll: true });
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = input.trim();
@@ -142,9 +153,15 @@ export function Chat({
   }
 
   return (
-    <section aria-labelledby="gate-title" className="flex h-full min-h-0 flex-col overflow-hidden rounded-panel border border-line bg-surface">
-      <header className="flex min-h-[3.75rem] shrink-0 items-center border-b border-line px-4 sm:px-7">
-        <h2 id="gate-title" className="text-panel-title font-medium">{t.workspace.gate}</h2>
+    <section aria-labelledby="gate-title" className="workspace-stage flex h-full min-h-0 flex-col overflow-hidden">
+      <header className="workspace-stage-header flex min-h-[3.75rem] shrink-0 items-center justify-between gap-2 border-b border-line px-4 sm:px-7">
+        <h2 id="gate-title" className="min-w-0 text-panel-title font-medium">{t.workspace.gate}</h2>
+        {pendingCount > 0 && (
+          <button type="button" onClick={reviewApproval} aria-controls="pending-approvals" className="review-approval ui-button ui-outline shrink-0 !min-h-9 !px-2.5 !text-xs">
+            {t.approval.review(pendingCount)}
+            <WorkspaceIcon name="arrow" size={14} />
+          </button>
+        )}
       </header>
 
       <div
@@ -156,14 +173,14 @@ export function Chat({
       >
         {!hasTimeline ? (
           <div className="mx-auto flex min-h-full max-w-[37rem] flex-col items-start justify-center px-5 py-7 sm:px-8">
-            <h3 className="max-w-[19ch] text-balance text-[clamp(1.875rem,3.15vw,2.75rem)] font-medium leading-[1.12] text-ink">
+            <h3 className="max-w-[17ch] text-balance text-[clamp(2rem,4vw,3.625rem)] font-medium leading-[1.08] tracking-tight text-ink">
               {t.chat.emptyTitle}
             </h3>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-secondary sm:text-base">
               {mandateReady && needsMandate ? t.chat.emptyNoMandate : t.chat.emptyWithMandate}
             </p>
             {needsMandate && mandateReady && (
-              <button type="button" onClick={onShowMandate} className="ui-button ui-primary mt-4">
+              <button type="button" onClick={onShowMandate} className="ui-button ui-primary material-action mt-5">
                 {t.workspace.startMandate}
                 <WorkspaceIcon name="arrow" size={17} />
               </button>
@@ -264,7 +281,7 @@ export function Chat({
                 </div>
               );
             })}
-            {pendingRequest}
+            {pendingRequest && <div id="pending-approvals" ref={approvalRegionRef}>{pendingRequest}</div>}
             {streaming && (!waitingForOwner || pendingCount === 0) && (
               <div role="status" className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-1 text-sm font-medium text-secondary">
                 {checkingPayment && <GateRoute key={activeCall?.id} state="checking" animate />}
@@ -291,7 +308,7 @@ export function Chat({
           {hasTimeline && needsMandate && !paused && (
             <p className="mb-2 text-xs text-secondary">{t.chat.noMandateHint}</p>
           )}
-          <div className="gate-composer flex items-end gap-2 rounded-xl border border-line-strong bg-paper p-1.5">
+          <div className="gate-composer flex items-end gap-2 border border-line-strong bg-paper p-1.5">
             <textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -310,7 +327,7 @@ export function Chat({
                 <span className="hidden sm:inline">{t.chat.stop}</span>
               </button>
             ) : (
-              <button type="submit" disabled={!input.trim() || paused} aria-label={t.chat.send} title={t.chat.send} className="ui-button ui-primary mb-0.5 mr-0.5 !p-2.5">
+              <button type="submit" disabled={!input.trim() || paused} aria-label={t.chat.send} title={t.chat.send} className="ui-button ui-primary material-action mb-0.5 mr-0.5 !p-2.5">
                 <WorkspaceIcon name="send" size={19} />
                 <span className="hidden sm:inline">{t.chat.send}</span>
               </button>

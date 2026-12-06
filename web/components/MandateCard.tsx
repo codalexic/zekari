@@ -51,7 +51,7 @@ export function MandateCard({
         </div>
       </header>
 
-      <section className="space-y-3 border-y border-line py-5" aria-label={t.mandateCard.remaining}>
+      <section className="balance-surface space-y-3 px-4 py-4" aria-label={t.mandateCard.remaining}>
         <div>
           <p className="text-sm font-medium text-secondary">{t.mandateCard.remaining}</p>
           <BudgetAmount key={mandate.mandate_id} amount={mandate.remaining} />
@@ -63,9 +63,9 @@ export function MandateCard({
           aria-valuemin={0}
           aria-valuemax={Math.max(1, mandate.max_total)}
           aria-valuetext={formatLari(mandate.remaining)}
-          className="h-1 overflow-hidden rounded-full bg-recess"
+          className="balance-track h-1.5 overflow-hidden rounded-full"
         >
-          <div className="h-full rounded-full bg-ink transition-[width] duration-state" style={{ width: (mandate.max_total > 0 ? (remaining / mandate.max_total) * 100 : 0) + "%" }} />
+          <div className="balance-fill h-full rounded-full transition-[width] duration-state" style={{ width: (mandate.max_total > 0 ? (remaining / mandate.max_total) * 100 : 0) + "%" }} />
         </div>
         <p className="text-xs tabular-nums text-secondary">{t.mandateCard.total}: {formatLari(mandate.max_total)}</p>
       </section>

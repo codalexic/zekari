@@ -134,11 +134,11 @@ export function TopBar({
   const walletAction = walletAddress ? t.topBar.disconnectTitle : connecting ? t.topBar.connecting : t.topBar.connectPhantom;
 
   return (
-    <header className="relative z-30 shrink-0 border-b border-line bg-surface">
-      <div className="mx-auto flex h-[68px] max-w-[1620px] items-center justify-between gap-3 px-[var(--workspace-gutter)]">
+    <header className="workspace-header glass-surface relative z-30">
+      <div className="mx-auto flex h-[58px] items-center justify-between gap-2 px-2.5 sm:h-[62px] sm:gap-3 sm:px-4 lg:px-5">
         <div className="flex min-w-0 items-center gap-7">
           <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded-md" aria-current="page">
-            <span className="grid size-9 place-items-center rounded-md bg-blush text-brand-ink">
+            <span className="brand-lens grid size-9 place-items-center bg-blush text-brand-ink">
               <ZekariMark size={24} />
             </span>
             <div>
@@ -158,7 +158,7 @@ export function TopBar({
             <span
               title={t.mandateCard.remaining}
               aria-label={t.mandateCard.remaining + ": " + formatLari(remaining)}
-              className="max-w-[7rem] truncate rounded-full bg-recess px-2.5 py-1.5 text-xs font-medium tabular-nums sm:max-w-none lg:hidden"
+              className="max-w-[5.25rem] truncate rounded-full bg-recess px-2 py-1.5 text-xs font-medium tabular-nums sm:max-w-none lg:hidden"
             >
               {formatLari(remaining)}
             </span>
@@ -204,7 +204,7 @@ export function TopBar({
             <summary className="ui-button ui-quiet min-w-10 cursor-pointer list-none !p-2" aria-label={t.workspace.more}>
               <WorkspaceIcon name="more" />
             </summary>
-            <div className="workspace-popover absolute right-0 top-[calc(100%+0.625rem)] w-[min(19rem,calc(100vw-2.25rem))] rounded-xl border border-line bg-surface p-2">
+            <div className="workspace-popover glass-surface absolute right-0 top-[calc(100%+0.625rem)] w-[min(19rem,calc(100vw-2rem))] p-2">
               {activeRail && (
                 <p className="px-3 pb-2 pt-1.5 text-xs leading-relaxed text-secondary">
                   {t.topBar.railsAria} · {activeRail === "solana-escrow" ? "Solana Escrow" : "TBC Sandbox"}

@@ -779,7 +779,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
   }
 
   return (
-    <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-paper text-ink">
+    <div className="workspace-shell flex h-dvh min-h-0 flex-col overflow-hidden text-ink">
       <TopBar
         activeRail={activeRail}
         remaining={mandate?.remaining}
@@ -796,14 +796,14 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
         onToggleDemo={() => setDemoOpen((v) => !v)}
       />
 
-      <main className="mx-auto grid min-h-0 w-full max-w-[1620px] flex-1 grid-rows-[minmax(0,1fr)] gap-4 px-3 py-3 sm:px-[var(--workspace-gutter)] sm:py-5 lg:grid-cols-[minmax(214px,0.9fr)_minmax(0,2.3fr)_minmax(216px,1fr)] lg:gap-6 2xl:gap-9">
+      <main className="mx-auto grid min-h-0 w-full max-w-[1620px] flex-1 grid-rows-[minmax(0,1fr)] gap-4 px-2.5 py-2.5 sm:px-[var(--workspace-gutter)] sm:py-5 lg:grid-cols-[minmax(214px,0.9fr)_minmax(0,2.3fr)_minmax(216px,1fr)] lg:gap-6 2xl:gap-9">
         <aside
           id="workspace-mandate"
           tabIndex={-1}
           aria-label={t.workspace.mandate}
-          className={(mobilePanel === "mandate" ? "block" : "hidden") + " min-h-0 min-w-0 overflow-y-auto overscroll-contain lg:block"}
+          className={(mobilePanel === "mandate" ? "block" : "hidden") + " workspace-rail min-h-0 min-w-0 overflow-y-auto overscroll-contain lg:block"}
         >
-          <section className="px-3 py-4 sm:px-4 lg:px-1 lg:py-5">
+          <section className="workspace-rail-body px-3 py-4 sm:px-4 lg:py-5">
             {mandateLoading ? (
               <div role="status" aria-busy="true" className="space-y-5">
                 <h2 className="text-panel-title font-medium">{t.workspace.mandate}</h2>
@@ -893,6 +893,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
                     error={approvalError?.id === approval.approval_id ? approvalError.message : null}
                     onDecide={handleApprovalDecision}
                     onOpenOrder={handleOpenOrder}
+                    onOrderLoaded={rememberOrder}
                   />
                 ))}
                 {approvalNotice && (
@@ -910,7 +911,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
           id="workspace-receipts"
           tabIndex={-1}
           aria-label={t.workspace.inspector}
-          className={(mobilePanel === "receipts" ? "flex" : "hidden") + " min-h-0 min-w-0 flex-col gap-7 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 lg:flex lg:px-1 lg:py-5"}
+          className={(mobilePanel === "receipts" ? "flex" : "hidden") + " workspace-rail min-h-0 min-w-0 flex-col gap-7 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 lg:flex lg:px-1 lg:py-5"}
         >
           <Inspector
             entries={auditEntries}
@@ -967,7 +968,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
       <nav
         aria-label={t.workspace.navigation}
         data-active-panel={mobilePanel}
-        className="workspace-tabs relative isolate grid shrink-0 grid-cols-3 gap-1 border-t border-line bg-surface px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
+        className="workspace-tabs glass-surface isolate grid shrink-0 grid-cols-3 gap-1 px-2 py-1 lg:hidden"
       >
         <div className="workspace-tab-track" aria-hidden="true"><span /></div>
         {(["mandate", "gate", "receipts"] as const).map((panel) => (
@@ -977,7 +978,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
             aria-pressed={mobilePanel === panel}
             aria-controls={"workspace-" + panel}
             onClick={() => setMobilePanel(panel)}
-            className="relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-recess/45 aria-pressed:text-ink"
+            className="relative flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[13px] px-1 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-recess/45 aria-pressed:text-ink"
           >
             <WorkspaceIcon name={panel} />
             <span className="flex flex-wrap items-baseline justify-center gap-x-1">
