@@ -36,6 +36,7 @@ export function Chat({
   streaming,
   mandate,
   ordersById,
+  blockedAfterApproval,
   onSend,
   onRetryLast,
   onStop,
@@ -55,6 +56,7 @@ export function Chat({
   streaming: boolean;
   mandate: Mandate | null;
   ordersById: Record<string, Order>;
+  blockedAfterApproval: ReadonlySet<string>;
   onSend: (text: string) => void;
   onRetryLast?: () => void;
   onStop: () => void;
@@ -215,7 +217,13 @@ export function Chat({
                   {turn.picks && turn.picks.length > 0 && (
                     <div className="space-y-2">
                       {turn.picks.map((cart) => (
-                        <PickCard key={cart.order_id} cart={cart} order={ordersById[cart.order_id]} onOpenOrder={onOpenOrder} />
+                        <PickCard
+                          key={cart.order_id}
+                          cart={cart}
+                          order={ordersById[cart.order_id]}
+                          blockedAfterApproval={blockedAfterApproval.has(cart.order_id)}
+                          onOpenOrder={onOpenOrder}
+                        />
                       ))}
                     </div>
                   )}

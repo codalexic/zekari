@@ -91,8 +91,8 @@ export function revokeMandate(): Promise<{ mandate: Mandate | null; tx: string }
   });
 }
 
-export function getPendingApprovals(): Promise<Approval[]> {
-  return gatewayFetch<Approval[]>("/approvals?status=pending");
+export function getApprovals(): Promise<Approval[]> {
+  return gatewayFetch<Approval[]>("/approvals");
 }
 
 export function buildApprovalTx(

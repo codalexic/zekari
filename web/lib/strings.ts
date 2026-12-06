@@ -190,6 +190,7 @@ export type Strings = {
     walletMismatch: string;
     declined: string;
     paymentRecorded: string;
+    blockedStatus: string;
     paymentBlocked: (reason: string) => string;
     requestChanged: string;
     unavailable: string;
@@ -626,6 +627,7 @@ export const STRINGS: Record<Lang, Strings> = {
       walletMismatch: "დაუკავშირე მანდატის მფლობელის Phantom საფულე.",
       declined: "შესყიდვა უარყოფილია.",
       paymentRecorded: "გადახდა დაფიქსირდა.",
+      blockedStatus: "გადახდა დაიბლოკა",
       requestChanged: "მოთხოვნის სტატუსი შეიცვალა ან ტრანზაქცია ვერ გაიგზავნა. გადაამოწმე შეკვეთა.",
       unavailable: "დასადასტურებელი მოთხოვნები ვერ ჩაიტვირთა.",
       paymentBlocked: (reason) => "თანხმობა მიღებულია, გადახდა კი ვერ შესრულდა." + " " + reason + ".",
@@ -1068,6 +1070,7 @@ export const STRINGS: Record<Lang, Strings> = {
       walletMismatch: "Connect the Phantom wallet that owns this mandate.",
       declined: "Purchase declined.",
       paymentRecorded: "Payment recorded.",
+      blockedStatus: "Payment blocked",
       requestChanged: "This request has changed or the transaction couldn’t be submitted. Check the order before trying again.",
       unavailable: "Pending approvals could not be loaded.",
       paymentBlocked: (reason) => "Approval was recorded. Payment was blocked." + " " + reason + ".",

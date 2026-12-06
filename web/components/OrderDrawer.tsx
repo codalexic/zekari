@@ -70,6 +70,7 @@ export function OrderDrawer({
   open,
   orders,
   orderIds,
+  blockedAfterApproval,
   onOrderLoaded,
   selectedOrderId,
   onSelectOrder,
@@ -79,6 +80,7 @@ export function OrderDrawer({
   open: boolean;
   orders: Record<string, Order>;
   orderIds: string[];
+  blockedAfterApproval: ReadonlySet<string>;
   onOrderLoaded: (order: Order) => void;
   selectedOrderId: string | null;
   onSelectOrder: (orderId: string) => void;
@@ -381,7 +383,9 @@ export function OrderDrawer({
                       {formatLari(selected.total)}
                     </span>
                     <span className="mt-1 inline-block rounded-full bg-recess px-2 py-0.5 text-[10px] font-bold text-ink">
-                      {t.orderStatus[selected.status]}
+                      {selected.status === "awaiting_approval" && blockedAfterApproval.has(selected.order_id)
+                        ? t.approval.blockedStatus
+                        : t.orderStatus[selected.status]}
                     </span>
                   </div>
                 </div>

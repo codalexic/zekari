@@ -16,7 +16,7 @@ import {
   decideApproval,
   GATEWAY_URL,
   getCurrentMandate,
-  getPendingApprovals,
+  getApprovals,
   revokeMandate,
   streamAgent,
   verifyAudit,
@@ -110,7 +110,8 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
 
   // Orders, approvals & overlays
   const [ordersById, setOrdersById] = useState<Record<string, Order>>({});
-  const [pendingApprovals, setPendingApprovals] = useState<Approval[]>([]);
+  const [approvals, setApprovals] = useState<Approval[]>([]);
+  const pendingApprovals = approvals.filter((approval) => approval.status === "pending");
   const approvalsRequest = useRef(0);
   const approvalLock = useRef(false);
   const [approvalsUnavailable, setApprovalsUnavailable] = useState(false);
@@ -143,9 +144,9 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
   const refreshApprovals = useCallback(async () => {
     const request = ++approvalsRequest.current;
     try {
-      const list = await getPendingApprovals();
+      const list = await getApprovals();
       if (request !== approvalsRequest.current) return;
-      setPendingApprovals(list);
+      setApprovals(list);
       setApprovalsUnavailable(false);
     } catch {
       if (request === approvalsRequest.current) setApprovalsUnavailable(true);
@@ -689,7 +690,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
     setHistory([]);
     setPlan([]);
     setOrdersById({});
-    setPendingApprovals([]);
+    setApprovals([]);
     setApprovalNotice(null);
     setApprovalError(null);
     setSelectedOrderId(null);
@@ -724,13 +725,17 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
         (entry.action === "approval_decision" && findBlockCode(entry.reason) === "APPROVAL_REJECTED")))
     ),
   );
-  const latestByOrder = new Map<string, number>();
+  const latestByOrder = new Map<string, AuditEntry>();
   for (const payment of payments) {
-    if (payment.order_id) latestByOrder.set(payment.order_id, payment.seq);
+    if (payment.order_id) latestByOrder.set(payment.order_id, payment);
   }
+  const blockedAfterApproval = new Set(approvals
+    .filter((approval) => approval.status === "approved" && !pendingOrderIds.has(approval.order_id) &&
+      latestByOrder.get(approval.order_id)?.decision === "block")
+    .map((approval) => approval.order_id));
   const paymentEntries = payments.filter((entry) => {
     if (entry.decision === "approval" && entry.order_id && pendingOrderIds.has(entry.order_id)) return false;
-    return entry.decision !== "approval" || !entry.order_id || latestByOrder.get(entry.order_id) === entry.seq;
+    return entry.decision !== "approval" || !entry.order_id || latestByOrder.get(entry.order_id)?.seq === entry.seq;
   }).slice(-40);
   const inspected = auditEntries.find((entry) => entry.seq === selectedAuditSeq) ?? paymentEntries.at(-1);
 
@@ -836,6 +841,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
             streaming={streaming}
             mandate={mandate}
             ordersById={ordersById}
+            blockedAfterApproval={blockedAfterApproval}
             onSend={handleSendMessage}
             onRetryLast={turns.at(-1)?.toolCalls?.some((call) => call.name === "pay" || call.name === "wait_for_approval")
               ? undefined
@@ -922,7 +928,13 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
                       >
                         <span className="min-w-0">
                           <span className="block break-words font-medium">{order ? t.shops[order.shop] : t.approval.order} #{orderId}</span>
-                          {order && <span className="block text-xs text-secondary">{t.orderStatus[order.status]}</span>}
+                          {order && (
+                            <span className="block text-xs text-secondary">
+                              {order.status === "awaiting_approval" && blockedAfterApproval.has(orderId)
+                                ? t.approval.blockedStatus
+                                : t.orderStatus[order.status]}
+                            </span>
+                          )}
                         </span>
                         {order && <span className="shrink-0 font-medium tabular-nums">{formatLari(order.total)}</span>}
                       </button>
@@ -965,6 +977,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
         open={drawerOpen}
         orderIds={orderIds}
         orders={ordersById}
+        blockedAfterApproval={blockedAfterApproval}
         onOrderLoaded={rememberOrder}
         selectedOrderId={selectedOrderId}
         onSelectOrder={setSelectedOrderId}

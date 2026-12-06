@@ -52,10 +52,12 @@ export function ProductCard({ product }: { product: SafeProduct }) {
 export function PickCard({
   cart,
   order,
+  blockedAfterApproval,
   onOpenOrder,
 }: {
   cart: CartMandate;
   order?: Order;
+  blockedAfterApproval: boolean;
   onOpenOrder: (orderId: string) => void;
 }) {
   const { t } = useLang();
@@ -77,7 +79,7 @@ export function PickCard({
       </p>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
-        <span className="text-sm font-medium text-secondary">{t.orderStatus[status]}</span>
+        <span className="text-sm font-medium text-secondary">{status === "awaiting_approval" && blockedAfterApproval ? t.approval.blockedStatus : t.orderStatus[status]}</span>
         <div className="flex flex-wrap items-center gap-1">
           {order?.tx && isRealSolanaTx(order.tx) && (
             <a href={explorerTxUrl(order.tx)} target="_blank" rel="noreferrer" className="ui-button ui-quiet !min-h-9 !text-xs">
