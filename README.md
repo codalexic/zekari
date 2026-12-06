@@ -60,5 +60,6 @@ Every item below has a `// MOCK:` comment in the code.
 - **TBC bank rail:** there's no real sandbox. `charge()` approves after 600 ms unless a decline was armed, then the "bank" calls back `/webhooks/tbc`. `refund()` always approves.
 - **Courier:** with `COURIER_AUTO=true` an order ships 8 s after the shop confirms it and is delivered 8 s after that.
 - **Hijack:** Claude usually refuses the injection, so `/demo/hijack` plays "suppose the agent fell for it". That's how the Shield-off moment can be shown.
-- **Manual refund:** `/refunds { manual: true }` refunds without looking at a photo. The vision check comes later.
+- **Manual refund:** `/refunds { manual: true }` refunds without looking at a photo.
+- **Refund photos without an AI key:** Claude Sonnet judges the photo when Anthropic credentials are set. Without them, the two demo photos in `web/public/demo/` get fixed verdicts (damaged → refund, intact → dispute) and any other photo goes to dispute.
 - **Red-team arena:** `POST /redteam/run` uses synthetic poisoned listings, carts signed with the demo shop key, and a separate in-memory vault, so it never touches the live mandate.

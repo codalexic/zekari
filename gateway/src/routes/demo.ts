@@ -7,6 +7,7 @@ import { reset, settings } from "../state.js";
 import { pay } from "../pay.js";
 import { checkout } from "../tools.js";
 import { clearReleaseTimers } from "./webhooks.js";
+import { disputes } from "./refunds.js";
 
 const MERCHANTS = process.env.MERCHANTS_URL || `http://localhost:${PORTS.merchants}`;
 
@@ -44,6 +45,7 @@ demoRoutes.post("/demo/reset", async (_req, res) => {
   reset();
   if (process.env.MOCK_CHAIN !== "false") resetMockChain();
   clearReleaseTimers();
+  disputes.clear();
   await toMerchants("/demo/reset");
   audit({ actor: "human", action: "demo_reset", decision: "info" });
   res.json(settings);

@@ -13,7 +13,7 @@ import { approvalRoutes } from "./routes/approvals.js";
 import { verifyRoutes } from "./routes/verify.js";
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: "10mb" })); // refund photos come in as base64
 app.use((req, res, next) => {
   res.setHeader("access-control-allow-origin", "*");
   res.setHeader("access-control-allow-headers", "content-type");

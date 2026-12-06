@@ -30,10 +30,10 @@ These need Alex's `Vault` + `state.ts` (A1/A2, first hour):
 
 - [x] #34 **C1–C4** `zekari_vault` in **Solana Playground** (beta.solpg.io, browser, no local install). Accounts, the shared check function, all 8 instructions, tests in Playground. Deploy to devnet. Commit `program/programs/zekari_vault/src/lib.rs` and the IDL to `program/idl/zekari_vault.json`. _(blocks #10, #35, #36, #37)_
 - [x] #35 **C5** `scripts/setup-devnet.ts`: keypairs, airdrop, mGEL mint (2 decimals), merchant ATAs, prints `.env` lines. _(needs #34; blocks #10, #36)_
-- [ ] #36 **C6 with Alex:** hand him the program ID + IDL, pair on `chain/solana.ts`. _(needs #34, #35)_
-- [ ] #37 **E2** on real chain, `/ucp/orders/:id/confirm` reads the Escrow PDA directly. _(needs #28, #34)_
+- [x] #36 **C6 with Alex:** hand him the program ID + IDL, pair on `chain/solana.ts`. _(needs #34, #35)_
+- [x] #37 **E2** on real chain, `/ucp/orders/:id/confirm` reads the Escrow PDA directly. _(needs #28, #34)_
 - [x] #38 **A8** Haiku classifier + async `shield()` in `firewall.ts`: cache, pre-warm, 4 s timeout, regex fallback. _(needs #4)_
-- [ ] #39 **D2 (vision)** Sonnet vision verdict, auto-refund rule, dispute otherwise. _(needs #32; blocks #21, #40, #41)_
+- [x] #39 **D2 (vision)** Sonnet vision verdict, auto-refund rule, dispute otherwise. _(needs #32; blocks #21, #40, #41)_
 - [ ] #40 **E1** your failure paths: merchant never ships → refund after the deadline; low-confidence photo → dispute. _(needs #30, #39)_
 
 ## Gate 3: depth
