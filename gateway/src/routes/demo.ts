@@ -26,6 +26,13 @@ demoRoutes.post("/demo/shield", (req, res) => {
   res.json(settings);
 });
 
+// RPC outage: every chain call times out and the agent gets TIMEOUT
+demoRoutes.post("/demo/chain", (req, res) => {
+  settings.chainDown = z.object({ down: z.boolean() }).parse(req.body).down;
+  audit({ actor: "human", action: "demo_chain", decision: "info", reason: settings.chainDown ? "down" : "up" });
+  res.json(settings);
+});
+
 demoRoutes.post("/demo/decline-next", (_req, res) => {
   settings.declineNextTbc = true;
   audit({ actor: "human", action: "demo_decline_next", decision: "info" });
