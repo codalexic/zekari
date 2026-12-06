@@ -22,7 +22,7 @@ export interface Vault {
   getEscrow(order_id: string): Promise<{ state: EscrowState; amount: number } | null>;
 }
 
-export { VaultError, SHOP_KEYS, REFUND_WINDOW_S } from "./errors.js";
+export { VaultError, SHOP_KEYS, REFUND_WINDOW_S, SHIP_DEADLINE_S } from "./errors.js";
 import { VaultError } from "./errors.js";
 
 const BLOCK: Partial<Record<ProgramError, BlockCode>> = {

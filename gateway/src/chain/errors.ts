@@ -17,4 +17,6 @@ export const SHOP_KEYS: Record<Shop, string> = {
 
 // demo refund window, same as the program's REFUND_WINDOW
 export const REFUND_WINDOW_S = 120;
+// paid but never shipped: the arbiter can refund after this, same as the program's SHIP_DEADLINE
+export const SHIP_DEADLINE_S = 600;
 

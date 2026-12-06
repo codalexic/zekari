@@ -2,11 +2,11 @@
 // so "Shield off, chain still says no" works offline. Signatures are fake: MOCK_<8 hex>.
 import { createHash, randomBytes } from "node:crypto";
 import { CATEGORIES, categoryMask, type EscrowState, type Mandate } from "@zekari/shared";
-import { REFUND_WINDOW_S, SHOP_KEYS, VaultError } from "./errors.js";
+import { REFUND_WINDOW_S, SHIP_DEADLINE_S, SHOP_KEYS, VaultError } from "./errors.js";
 import type { Vault } from "./index.js";
 import { settings } from "../state.js";
 
-type Escrow = { order_id: string; merchant: string; amount: number; category: string; state: EscrowState; delivered_at?: number };
+type Escrow = { order_id: string; merchant: string; amount: number; category: string; state: EscrowState; funded_at: number; delivered_at?: number };
 
 let mandate: Mandate | null = null;
 let nextId = 1;
@@ -70,7 +70,7 @@ const vaultImpl: Vault = {
     if (escrows.has(a.order_id)) throw new VaultError("WrongState", `WrongState: ${a.order_id} already paid`);
     const m = check(a, a.ownerSigned);
     m.spent += a.amount;
-    escrows.set(a.order_id, { ...a, state: "Funded" });
+    escrows.set(a.order_id, { ...a, state: "Funded", funded_at: Date.now() });
     return { tx: sig() };
   },
 
@@ -78,7 +78,7 @@ const vaultImpl: Vault = {
     if (escrows.has(a.order_id)) throw new VaultError("WrongState", `WrongState: ${a.order_id} already recorded`);
     const m = check(a, true); // TBC has its own 3-D Secure; the program skips the owner check here too
     m.spent += a.amount;
-    escrows.set(a.order_id, { ...a, state: "RailRecorded" });
+    escrows.set(a.order_id, { ...a, state: "RailRecorded", funded_at: Date.now() });
     return { tx: sig() };
   },
 
@@ -97,8 +97,10 @@ const vaultImpl: Vault = {
   },
 
   async refund(order_id) {
-    const e = escrow(order_id, "Delivered");
-    if (Date.now() - (e.delivered_at ?? 0) > REFUND_WINDOW_S * 1000) throw new VaultError("WindowClosed");
+    const e = escrow(order_id, "Delivered", "Funded");
+    // delivered: only inside the window. never shipped: only after the ship deadline
+    const open = e.state === "Delivered" ? Date.now() - (e.delivered_at ?? 0) <= REFUND_WINDOW_S * 1000 : Date.now() - e.funded_at > SHIP_DEADLINE_S * 1000;
+    if (!open) throw new VaultError("WindowClosed");
     e.state = "Refunded";
     if (mandate) mandate.spent -= e.amount;
     return { tx: sig() };
