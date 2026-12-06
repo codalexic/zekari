@@ -84,6 +84,7 @@ export async function pay(input: { order_id: string; pay_to?: string }, ownerSig
   try {
     let tx: string;
     let anchor_tx: string | null = null;
+    let bankRef = "";
     if (cart.rail === "solana-escrow") {
       // 5. Solana escrow
       ({ tx } = await vault.pay({ order_id, amount: cart.total, category: cart.category, cart_hash: cart.cart_hash, merchant, memo: auditHead(), ownerSigned, signed_tx }));
@@ -98,6 +99,7 @@ export async function pay(input: { order_id: string; pay_to?: string }, ownerSig
         if (order) order.status = "declined";
         return block("pay", order_id, "PAYMENT_DECLINED", `TBC declined the card (${bank.reason}), try another shop`, input);
       }
+      bankRef = ` tbc_payId=${bank.ref}`;
     }
 
     // 7. funded, plus the PaymentMandate (AP2): who paid, how, and whether the owner signed
@@ -111,7 +113,7 @@ export async function pay(input: { order_id: string; pay_to?: string }, ownerSig
       tx_sig: tx,
     };
     if (order) Object.assign(order, { status: "funded", tx, payment_mandate });
-    audit({ actor: "gateway", action: "pay", decision: "allow", reason: `${cart.rail} tx=${tx}`, order_id, input, anchor_tx });
+    audit({ actor: "gateway", action: "pay", decision: "allow", reason: `${cart.rail} tx=${tx}${bankRef}`, order_id, input, anchor_tx });
     confirmAtMerchant(order_id);
     // 8.
     return { ok: true, data: { order_id, rail: cart.rail, tx, status: "funded", payment_mandate } };
