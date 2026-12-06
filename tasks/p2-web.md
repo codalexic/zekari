@@ -31,7 +31,7 @@ Don't edit: `gateway/`, `merchants/`, `program/`. If you need a gateway endpoint
 
 - [ ] #24 **W1** Georgian-first UI: every string in `web/lib/strings.ts`, English toggle. _(needs #18)_
 - [x] #25 **W2** Verify page (`/verify`): order id → `GET /verify/:order_id` → "Verified" or the tampered row. _(needs #14)_ (done by Alex)
-- [ ] #26 **W3** Red-team arena page (`/redteam`): run `POST /redteam/run` with Shield on and off; scoreboard. _(needs #15)_
+- [x] #26 **W3** Red-team arena page (`/redteam`): run `POST /redteam/run` with Shield on and off; scoreboard. _(needs #15)_ (done by Alex)
 - [ ] #27 **W4** Dispute center page (`/disputes`) on Khatia's API. _(needs #41)_
 
 ## You provide
