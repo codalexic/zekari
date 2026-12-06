@@ -81,7 +81,9 @@ export function ZekariWorkspace() {
   const [plan, setPlan] = useState<PlanStep[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [lastUserPrompt, setLastUserPrompt] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const activeTurnIdRef = useRef<string | null>(null);
 
   // Audit feed state
   const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
@@ -335,8 +337,10 @@ export function ZekariWorkspace() {
 
   async function handleSendMessage(text: string) {
     setChatError(null);
+    setLastUserPrompt(text);
     const userTurnId = `u-${Date.now()}`;
     const assistantTurnId = `a-${Date.now() + 1}`;
+    activeTurnIdRef.current = assistantTurnId;
     const nextHistory: AgentMessageParam[] = [...history, { role: "user", content: text }];
 
     setTurns((prev) => [
@@ -350,6 +354,20 @@ export function ZekariWorkspace() {
     setStreaming(true);
 
     const toolNameById = new Map<string, string>();
+    const markPendingToolsCancelled = (turnId: string) => {
+      setTurns((prev) =>
+        prev.map((t) =>
+          t.id === turnId
+            ? {
+                ...t,
+                toolCalls: (t.toolCalls ?? []).map((tc) =>
+                  tc.result ? tc : { ...tc, cancelled: true },
+                ),
+              }
+            : t,
+        ),
+      );
+    };
 
     try {
       await streamAgent(
@@ -409,11 +427,13 @@ export function ZekariWorkspace() {
                   order_id?: string;
                   tx?: string;
                   status?: Order["status"];
+                  payment_mandate?: Order["payment_mandate"];
                 };
                 if (payData.order_id) {
                   updateOrder(payData.order_id, {
                     status: payData.status ?? "funded",
                     ...(payData.tx ? { tx: payData.tx } : {}),
+                    ...(payData.payment_mandate ? { payment_mandate: payData.payment_mandate } : {}),
                   });
                 }
                 refreshMandate();
@@ -462,7 +482,17 @@ export function ZekariWorkspace() {
 
           if (event.type === "error") {
             setTurns((prev) =>
-              prev.map((t) => (t.id === assistantTurnId ? { ...t, error: event.message } : t)),
+              prev.map((t) =>
+                t.id === assistantTurnId
+                  ? {
+                      ...t,
+                      error: event.message,
+                      toolCalls: (t.toolCalls ?? []).map((tc) =>
+                        tc.result ? tc : { ...tc, cancelled: true },
+                      ),
+                    }
+                  : t,
+              ),
             );
             return;
           }
@@ -478,18 +508,57 @@ export function ZekariWorkspace() {
         controller.signal,
       );
     } catch (err) {
+      markPendingToolsCancelled(assistantTurnId);
       if ((err as Error).name !== "AbortError") {
-        setChatError(err instanceof Error ? err.message : "აგენტთან კავშირი ვერ მოხერხდა");
+        setTurns((prev) =>
+          prev.map((t) =>
+            t.id === assistantTurnId
+              ? {
+                  ...t,
+                  error: err instanceof Error ? err.message : "აგენტთან კავშირი ვერ მოხერხდა",
+                }
+              : t,
+          ),
+        );
       }
     } finally {
       abortRef.current = null;
+      activeTurnIdRef.current = null;
       setStreaming(false);
     }
   }
 
+  function handleRetryLast() {
+    if (!lastUserPrompt || streaming) return;
+    // Remove the failed trailing user+assistant pair before retrying cleanly
+    setTurns((prev) => {
+      if (prev.length >= 2 && prev[prev.length - 1].role === "assistant" && prev[prev.length - 2].role === "user") {
+        return prev.slice(0, -2);
+      }
+      return prev;
+    });
+    handleSendMessage(lastUserPrompt);
+  }
+
   function handleStop() {
+    const activeId = activeTurnIdRef.current;
     abortRef.current?.abort();
     abortRef.current = null;
+    if (activeId) {
+      setTurns((prev) =>
+        prev.map((t) =>
+          t.id === activeId
+            ? {
+                ...t,
+                stopped: true,
+                toolCalls: (t.toolCalls ?? []).map((tc) =>
+                  tc.result ? tc : { ...tc, cancelled: true },
+                ),
+              }
+            : t,
+        ),
+      );
+    }
     setStreaming(false);
   }
 
@@ -614,14 +683,18 @@ export function ZekariWorkspace() {
             )}
           </section>
 
-          {ordersList.length > 0 && (
-            <section className="rounded-2xl border border-ink/15 bg-white p-3.5 shadow-sm">
-              <div className="mb-2 flex items-center justify-between">
-                <h3 className="font-display text-xs font-bold uppercase tracking-wide text-ink/70">
-                  ბოლო შეკვეთები
-                </h3>
-                <span className="font-mono text-[10px] text-ink/45">{ordersList.length}</span>
-              </div>
+          <section className="rounded-2xl border border-ink/15 bg-white p-3.5 shadow-sm">
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="font-display text-xs font-bold uppercase tracking-wide text-ink/70">
+                ბოლო შეკვეთები
+              </h3>
+              <span className="font-mono text-[10px] text-ink/45">{ordersList.length}</span>
+            </div>
+            {ordersList.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-ink/15 bg-paper/60 px-3 py-2.5 text-[11px] leading-relaxed text-ink/55">
+                შეკვეთები ჯერ არ არის — აგენტის მიერ შექმნილი შეკვეთები აქ გამოჩნდება.
+              </p>
+            ) : (
               <div className="space-y-1.5">
                 {ordersList.map((order) => (
                   <button
@@ -644,8 +717,8 @@ export function ZekariWorkspace() {
                   </button>
                 ))}
               </div>
-            </section>
-          )}
+            )}
+          </section>
         </div>
 
         {/* Middle column: Chat + Plan + ProductCards */}
@@ -658,6 +731,7 @@ export function ZekariWorkspace() {
             mandate={mandate}
             ordersById={ordersById}
             onSend={handleSendMessage}
+            onRetryLast={handleRetryLast}
             onStop={handleStop}
             onOpenOrder={handleOpenOrder}
           />

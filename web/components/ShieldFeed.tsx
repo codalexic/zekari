@@ -198,9 +198,16 @@ export function ShieldFeed({
                 </div>
 
                 {explained && (
-                  <p className="mt-1.5 font-semibold text-danger">
-                    {blockCode}: {explained.title}
-                  </p>
+                  <div className="mt-1.5 space-y-0.5">
+                    <p
+                      className={`font-semibold ${
+                        blockCode === "NEEDS_APPROVAL" ? "text-ink" : "text-danger"
+                      }`}
+                    >
+                      {blockCode}: {explained.title}
+                    </p>
+                    <p className="text-[11px] leading-snug text-ink/70">{explained.detail}</p>
+                  </div>
                 )}
 
                 {entry.reason && (
