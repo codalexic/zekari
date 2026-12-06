@@ -13,7 +13,7 @@ Don't edit: `gateway/`, `merchants/`, `program/`. If you need a gateway endpoint
 
 ## Gate 1: MVP on mock chain
 
-- [ ] #16 **B1** scaffold: Next.js 14 app router + Tailwind, fonts and colours from SPEC, `dev` on port 3000, `typecheck` script, `transpilePackages: ["@zekari/shared"]`. `pnpm dev` at the root must start it with the rest. _(blocks #17, #18)_
+- [x] #16 **B1** scaffold: Next.js 14 app router + Tailwind, fonts and colours from SPEC, `dev` on port 3000, `typecheck` script, `transpilePackages: ["@zekari/shared"]`. `pnpm dev` at the root must start it with the rest. _(blocks #17, #18)_
 - [ ] #17 **B2 + B3** agent route `web/app/api/agent/route.ts` + `prompt.ts` (PLAN B2/B3: MCP client, manual streaming loop, `claude-sonnet-5-5`, effort `medium`, 15-call cap, local `update_plan` tool, SSE `AgentEvent`s). No scripted replies: the agent has to survive a judge changing the request live. _(needs #16; stub ok: #6; blocks #19, #22, #43)_
   - You can test this today: `search_products`, `get_product` and `checkout` already exist on the gateway.
 - [ ] #18 **B4** layout, in this order: Chat + PlanChecklist + ProductCard → ShieldFeed (`/audit/stream`, already exists) → MandateForm/Card → ApprovalModal → OrderDrawer → DemoPanel (key D). _(needs #16; stub ok: #5, #6, #7, #30, #31; blocks #19, #21, #22, #23, #24)_
