@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit } from "../audit.js";
 import { vault, toBlock, REFUND_WINDOW_S } from "../chain/index.js";
 import { orders } from "../state.js";
+import { getPayment } from "../rails/tbc.js";
 
 export const webhookRoutes = Router();
 
@@ -76,11 +77,31 @@ webhookRoutes.post("/webhooks/merchant", (req, res) => {
   res.json({ ok: true });
 });
 
-const Tbc = z.object({ order_id: z.string(), status: z.enum(["approved", "declined", "refunded"]), ref: z.string().optional() });
+// TBC Checkout posts only { PaymentId } once a payment is final; the status has to be fetched.
+// Real TBC signs nothing, so production should also allow-list TBC's callback IPs.
+const Tbc = z.object({ PaymentId: z.string() });
 
 // the bank's async confirmation; pay already acted on charge()'s result
-webhookRoutes.post("/webhooks/tbc", (req, res) => {
-  const { order_id, status, ref } = Tbc.parse(req.body);
-  audit({ actor: "merchant", action: `tbc_${status}`, decision: "info", order_id, input: { ref } });
-  res.json({ ok: true });
+webhookRoutes.post("/webhooks/tbc", async (req, res) => {
+  const parsed = Tbc.safeParse(req.body);
+  if (!parsed.success) {
+    audit({ actor: "merchant", action: "tbc_callback", decision: "block", reason: "INTERNAL_ERROR: callback without PaymentId", input: req.body });
+    res.status(400).json({ error: "PaymentId is required" });
+    return;
+  }
+  const { PaymentId } = parsed.data;
+  try {
+    const p = await getPayment(PaymentId);
+    audit({
+      actor: "merchant",
+      action: `tbc_${p.status.toLowerCase()}`,
+      decision: "info",
+      order_id: p.merchantPaymentId || null,
+      reason: `payId=${PaymentId} ${p.resultCode}`,
+      input: { PaymentId },
+    });
+  } catch (err) {
+    audit({ actor: "merchant", action: "tbc_callback", decision: "info", reason: `status lookup failed: ${(err as Error).message}`, input: { PaymentId } });
+  }
+  res.json({ ok: true }); // TBC only needs a 200
 });
