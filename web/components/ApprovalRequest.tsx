@@ -6,6 +6,7 @@ import { MOCK_CHAIN } from "@/lib/api";
 import { formatCountdown, formatLari, SHOP_META } from "@/lib/format";
 import { useLang } from "@/lib/lang";
 import { shortAddress } from "@/lib/phantom";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 import { StatusChip } from "./StatusChip";
 
 const APPROVAL_TTL_MS = 5 * 60_000;
@@ -27,7 +28,7 @@ export function ApprovalRequest({
   error: string | null;
   onDecide: (approvalId: string, approve: boolean, usePhantom: boolean) => Promise<void>;
 }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -45,107 +46,67 @@ export function ApprovalRequest({
   const preferPhantom = !MOCK_CHAIN;
 
   return (
-    <article className="overflow-hidden rounded-xl border border-warning bg-surface">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <div>
+    <article className="workspace-enter rounded-xl border border-line-strong bg-surface p-4 sm:p-5">
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
           <p className="text-xs font-medium text-secondary">{t.workspace.passRequest}</p>
-          <h3 className="text-card-title font-semibold">{t.shops[approval.shop]}</h3>
+          <h3 className="mt-1 text-card-title font-medium">{t.shops[approval.shop]}</h3>
         </div>
-        <span className="text-base font-semibold tabular-nums">{formatLari(approval.total)}</span>
+        <p className="text-amount font-medium tabular-nums">{formatLari(approval.total)}</p>
       </header>
-      <div className="space-y-3 px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <StatusChip decision="approval" />
-          <span className="text-sm font-medium tabular-nums text-warning">
-            {timedOut ? "00:00" : formatCountdown(remainingMs)}
-          </span>
-        </div>
-        <div className="space-y-3">
 
-          <p className="text-xs leading-relaxed text-secondary">{t.approval.desc}</p>
-
-          <details className="rounded-md bg-recess px-3 py-2">
-            <summary className="cursor-pointer text-sm font-medium">{t.workspace.inspector}</summary>
-            <div className="mt-2 space-y-1.5 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="text-muted">{t.approval.shop}</span>
-                <span className="font-semibold text-ink">
-                  {t.shops[approval.shop]} · {shop.railLabel}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-muted">{t.approval.order}</span>
-                <span className="font-mono text-ink">#{approval.order_id}</span>
-              </div>
-              {order?.items && order.items.length > 0 && (
-                <div className="flex items-center justify-between">
-                  <span className="text-muted">{t.approval.items}</span>
-                  <span className="font-mono text-ink">
-                    {order.items.map((i) => `${i.sku} ×${i.qty}`).join(", ")}
-                  </span>
-                </div>
-              )}
-              <div className="flex items-center justify-between">
-                <span className="text-muted">{t.approval.mode}</span>
-                <span className="rounded bg-paper px-1.5 py-0.5 font-mono text-[11px] text-secondary">
-                  {preferPhantom
-                    ? walletAddress
-                      ? `Phantom (${shortAddress(walletAddress)})`
-                      : "Phantom (Devnet)"
-                    : "MOCK / DEMO_OWNER"}
-                </span>
-              </div>
-            </div>
-          </details>
-
-          {statusText && (
-            <div className="flex items-center gap-2 rounded-xl border border-ink/15 bg-recess/35 px-3 py-2 text-xs font-medium text-ink">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-ink" />
-              <span>{statusText}</span>
-            </div>
-          )}
-
-          {error && (
-            <div className="rounded-xl border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
-              {error}
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => onDecide(approval.approval_id, false, false)}
-              className="rounded-xl border border-danger bg-surface px-4 py-2.5 font-display text-sm font-bold text-danger transition hover:bg-danger hover:text-on-danger disabled:opacity-50"
-            >
-              {t.approval.reject}
-            </button>
-            <button
-              type="button"
-              disabled={submitting || timedOut}
-              onClick={() => onDecide(approval.approval_id, true, preferPhantom)}
-              className="rounded-xl bg-ink px-4 py-2.5 font-display text-sm font-bold text-inverse transition hover:bg-ink/90 disabled:opacity-50"
-            >
-              {submitting
-                ? t.approval.signing
-                : preferPhantom
-                  ? t.approval.approvePhantom
-                  : t.approval.approve}
-            </button>
-          </div>
-
-          {preferPhantom && (
-            <button
-              type="button"
-              disabled={submitting || timedOut}
-              onClick={() => onDecide(approval.approval_id, true, false)}
-              className="w-full rounded-xl border border-ink/20 bg-surface px-3 py-1.5 text-[11px] font-medium text-secondary transition hover:border-ink hover:text-ink disabled:opacity-40"
-            >
-              {t.approval.fallbackDemoOwner}
-            </button>
-          )}
-        </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <StatusChip decision="approval" />
+        <span className="text-sm font-medium tabular-nums text-warning">
+          <span className="sr-only">{t.mandateCard.expiresIn} </span>
+          {formatCountdown(remainingMs, lang)}
+        </span>
       </div>
+      <p className="my-3 text-sm leading-relaxed text-secondary">{t.approval.desc}</p>
+
+      <details className="ui-disclosure">
+        <summary>
+          {t.product.details}
+          <WorkspaceIcon name="chevron" size={16} />
+        </summary>
+        <dl className="space-y-2 pb-3 text-sm">
+          <div className="flex flex-wrap justify-between gap-x-2">
+            <dt className="text-secondary">{t.approval.shop}</dt>
+            <dd>{t.shops[approval.shop]} · {shop.railLabel}</dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-x-2">
+            <dt className="text-secondary">{t.approval.order}</dt>
+            <dd className="break-all font-mono text-xs">#{approval.order_id}</dd>
+          </div>
+          {order && order.items.length > 0 && (
+            <div className="flex flex-wrap justify-between gap-x-2">
+              <dt className="text-secondary">{t.approval.items}</dt>
+              <dd className="break-words">{order.items.map((item) => item.sku + " ×" + item.qty).join(", ")}</dd>
+            </div>
+          )}
+          <div className="flex flex-wrap justify-between gap-x-2">
+            <dt className="text-secondary">{t.approval.mode}</dt>
+            <dd>{preferPhantom ? walletAddress ? "Phantom (" + shortAddress(walletAddress) + ")" : "Phantom (Devnet)" : "Mock"}</dd>
+          </div>
+        </dl>
+      </details>
+
+      {statusText && <p role="status" className="mb-3 text-sm text-secondary">{statusText}</p>}
+      {error && <p role="alert" className="mb-3 break-words text-sm text-danger">{error}</p>}
+
+      <div className="mt-1 flex flex-wrap justify-end gap-2">
+        <button type="button" disabled={submitting} onClick={() => onDecide(approval.approval_id, false, false)} className="ui-button ui-outline">
+          {t.approval.reject}
+        </button>
+        <button type="button" disabled={submitting || timedOut} onClick={() => onDecide(approval.approval_id, true, preferPhantom)} className="ui-button ui-primary">
+          {submitting ? t.approval.signing : preferPhantom ? t.approval.approvePhantom : t.approval.approve}
+        </button>
+      </div>
+      {preferPhantom && (
+        <button type="button" disabled={submitting || timedOut} onClick={() => onDecide(approval.approval_id, true, false)} className="ui-button ui-quiet mt-2">
+          {t.approval.fallbackDemoOwner}
+        </button>
+      )}
     </article>
   );
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Rail } from "@zekari/shared";
 import { MOCK_CHAIN } from "@/lib/api";
 import { formatLari } from "@/lib/format";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 import { ZekariMark } from "./ZekariMark";
 import { useLang } from "@/lib/lang";
 import {
@@ -42,6 +43,25 @@ export function TopBar({
   const [hasPhantom, setHasPhantom] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [walletError, setWalletError] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    function closeOutside(event: PointerEvent) {
+      const menu = menuRef.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+    }
+
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+
+  function closeMenu() {
+    const menu = menuRef.current;
+    if (!menu?.open) return;
+    menu.open = false;
+    menu.querySelector("summary")?.focus();
+
+  }
 
   useEffect(() => {
     const provider = getPhantomProvider();
@@ -104,208 +124,154 @@ export function TopBar({
     onWalletChange(null);
   }
 
-  return (
-    <header className="relative z-30 shrink-0 border-b border-line bg-surface px-3 py-2.5 sm:px-5">
-      <div className="mx-auto flex max-w-[1640px] flex-wrap items-center justify-between gap-3">
-        {/* Logo + Nav */}
-        <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-3">
-            <div className="grid size-9 shrink-0 place-items-center rounded-md bg-blush text-brand-ink">
-              <ZekariMark size={24} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-medium leading-none text-ink">
-                  {lang === "ka" ? "ზეკარი" : "Zekari"}
-                </h1>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-display text-[10px] font-bold ${
-                    MOCK_CHAIN ? "border-ink/15 bg-recess text-ink" : "border-ink bg-ink text-inverse"
-                  }`}
-                  title={MOCK_CHAIN ? t.topBar.devnetMockTooltip : t.topBar.solanaDevnetTooltip}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-md ${
-                      MOCK_CHAIN ? "bg-ink" : "bg-secondary"
-                    }`}
-                  />
-                  {MOCK_CHAIN ? t.topBar.devnetMock : t.topBar.solanaDevnet}
-                </span>
-              </div>
-            </div>
-          </Link>
+  const navLinks = [
+    { href: "/verify", label: t.nav.verify },
+    { href: "/disputes", label: t.nav.disputes },
+    { href: "/redteam", label: t.nav.redteam },
+  ];
+  const pauseLabel = paused ? t.workspace.resume : t.workspace.pause;
+  const environment = MOCK_CHAIN ? t.topBar.devnetMock : t.topBar.solanaDevnet;
+  const walletAction = walletAddress ? t.topBar.disconnectTitle : connecting ? t.topBar.connecting : t.topBar.connectPhantom;
 
-          <nav className="hidden items-center gap-1 text-[11px] font-semibold text-secondary md:flex">
-            <Link
-              href="/verify"
-              className="rounded-lg px-2 py-1 transition hover:bg-ink/5 hover:text-ink"
-            >
-              {t.nav.verify}
-            </Link>
-            <Link
-              href="/redteam"
-              className="rounded-lg px-2 py-1 transition hover:bg-ink/5 hover:text-ink"
-            >
-              {t.nav.redteam}
-            </Link>
-            <Link
-              href="/disputes"
-              className="rounded-lg px-2 py-1 transition hover:bg-ink/5 hover:text-ink"
-            >
-              {t.nav.disputes}
-            </Link>
+  return (
+    <header className="relative z-30 shrink-0 border-b border-line bg-surface">
+      <div className="mx-auto flex h-[68px] max-w-[1620px] items-center justify-between gap-3 px-[var(--workspace-gutter)]">
+        <div className="flex min-w-0 items-center gap-7">
+          <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded-md" aria-current="page">
+            <span className="grid size-9 place-items-center rounded-md bg-blush text-brand-ink">
+              <ZekariMark size={24} />
+            </span>
+            <h1 className="text-xl font-medium leading-none">{lang === "ka" ? "ზეკარი" : "Zekari"}</h1>
+          </Link>
+          <nav aria-label={t.workspace.navigation} className="hidden items-center gap-1 lg:flex">
+            {navLinks.slice(0, 2).map(({ href, label }) => (
+              <Link key={href} href={href} className="ui-button ui-quiet">{label}</Link>
+            ))}
           </nav>
         </div>
 
-        {/* Right indicators & actions */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+          <span className="hidden text-xs font-medium text-secondary xl:inline">
+            {environment}
+          </span>
           {remaining !== undefined && (
-            <span className="rounded-full border border-line bg-recess px-2.5 py-1 font-medium tabular-nums text-ink lg:hidden">
-              {formatLari(remaining)} <span className="text-secondary">{t.mandateCard.remaining}</span>
+            <span
+              title={t.mandateCard.remaining}
+              aria-label={t.mandateCard.remaining + ": " + formatLari(remaining)}
+              className="max-w-[7rem] truncate rounded-full bg-recess px-2.5 py-1.5 text-xs font-medium tabular-nums sm:max-w-none lg:hidden"
+            >
+              {formatLari(remaining)}
             </span>
           )}
           <button
             type="button"
             onClick={onTogglePause}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-line-strong px-2.5 font-medium hover:bg-recess"
+            title={pauseLabel}
+            aria-label={pauseLabel}
+            className="ui-button ui-quiet min-w-10 !p-2 sm:!px-3"
           >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={paused ? "M5 3.5 12 8l-7 4.5z" : "M6 3.5v9m4-9v9"} />
-            </svg>
-            {paused ? t.workspace.resume : t.workspace.pause}
+            <WorkspaceIcon name={paused ? "play" : "pause"} size={18} />
+            <span className="hidden sm:block">{pauseLabel}</span>
           </button>
-          {/* Rail indicator */}
-          <div
-            className="hidden items-center gap-1 rounded-md border border-ink/15 bg-surface p-0.5 text-[11px] 2xl:flex"
-            aria-label={t.topBar.railsAria}
-          >
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 font-medium transition ${
-                activeRail === "solana-escrow" ? "bg-ink text-inverse" : "text-secondary"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-md ${
-                  activeRail === "solana-escrow" ? "bg-secondary" : "bg-secondary/70"
-                }`}
-              />
-              Solana Escrow
-            </span>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 font-medium transition ${
-                activeRail === "tbc-sandbox" ? "bg-ink text-inverse" : "text-secondary"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-md ${
-                  activeRail === "tbc-sandbox" ? "bg-warning" : "bg-ink/30"
-                }`}
-              />
-              TBC Rail
-            </span>
-          </div>
-
-          {/* Language toggle (Georgian-first / English) */}
-          <div
-            className="inline-flex items-center rounded-md border border-ink/20 bg-surface p-0.5 text-[11px] font-bold"
-            role="group"
-            aria-label="Language"
-          >
-            <button
-              type="button"
-              onClick={() => setLang("ka")}
-              className={`rounded-md px-2 py-0.5 transition ${
-                lang === "ka" ? "bg-ink text-inverse" : "text-muted hover:text-ink"
-              }`}
-            >
-              ქარ
-            </button>
-            <button
-              type="button"
-              onClick={() => setLang("en")}
-              className={`rounded-md px-2 py-0.5 transition ${
-                lang === "en" ? "bg-ink text-inverse" : "text-muted hover:text-ink"
-              }`}
-            >
-              EN
-            </button>
-          </div>
-
-          {/* Orders drawer trigger */}
+          <button type="button" onClick={onOpenOrders} className="ui-button ui-quiet hidden lg:inline-flex">
+            <WorkspaceIcon name="receipts" size={17} />
+            {t.topBar.orders}
+            {ordersCount > 0 && <span className="text-xs tabular-nums text-muted">{ordersCount}</span>}
+          </button>
           <button
             type="button"
-            onClick={onOpenOrders}
-            className="inline-flex items-center gap-1.5 rounded-md border border-ink/20 bg-surface px-3 py-1 text-[11px] font-semibold text-ink transition hover:border-ink hover:bg-recess/40"
+            disabled={connecting}
+            onClick={walletAddress ? handleDisconnect : handleConnect}
+            title={walletAddress ? t.topBar.disconnectTitle : hasPhantom ? t.topBar.phantomTooltipInstalled : t.topBar.phantomTooltipMissing}
+            aria-label={walletAction}
+            className="ui-button ui-outline hidden lg:inline-flex"
           >
-            <span>{t.topBar.orders}</span>
-            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-md bg-ink px-1 font-mono text-[10px] font-bold text-inverse">
-              {ordersCount}
-            </span>
+            {walletAddress ? <span className="font-mono text-xs">{shortAddress(walletAddress)}</span> : walletAction}
           </button>
 
-          {/* Demo panel trigger */}
-          <button
-            type="button"
-            onClick={onToggleDemo}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1 text-[11px] font-semibold transition ${
-              demoOpen
-                ? "border-ink bg-ink text-inverse"
-                : "border-ink/20 bg-surface text-secondary hover:border-ink"
-            }`}
-            title={t.topBar.demoShortcutTitle}
+          <details
+            ref={menuRef}
+            className="workspace-menu relative"
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || !menuRef.current?.open) return;
+              event.stopPropagation();
+              closeMenu();
+            }}
           >
-            <kbd className="rounded bg-ink/10 px-1 font-mono text-[10px] font-bold">D</kbd>
-            <span>{t.topBar.demo}</span>
-          </button>
-
-          {/* Phantom wallet connect */}
-          {walletAddress ? (
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-ink bg-ink py-0.5 pl-2.5 pr-1 text-[11px] font-semibold text-inverse">
-              <span className="h-2 w-2 rounded-md bg-secondary" />
-              <span className="font-mono">{shortAddress(walletAddress)}</span>
-              <button
-                type="button"
-                onClick={handleDisconnect}
-                title={t.topBar.disconnectTitle}
-                className="ml-0.5 inline-flex h-5 w-5 items-center justify-center rounded-md bg-paper/15 text-[10px] text-paper transition hover:bg-danger hover:text-on-danger"
-              >
-                ✕
-              </button>
+            <summary className="ui-button ui-quiet min-w-10 cursor-pointer list-none !p-2" aria-label={t.workspace.more}>
+              <WorkspaceIcon name="more" />
+            </summary>
+            <div className="workspace-popover absolute right-0 top-[calc(100%+0.625rem)] w-[min(19rem,calc(100vw-2.25rem))] rounded-xl border border-line bg-surface p-2">
+              <div className="px-3 pb-2 pt-1.5 text-xs leading-relaxed text-secondary">
+                <p>{environment}</p>
+                {activeRail && <p>{t.topBar.railsAria}: {activeRail === "solana-escrow" ? "Solana Escrow" : "TBC Rail"}</p>}
+              </div>
+              <div className="space-y-0.5 border-y border-line py-1.5">
+                {navLinks.map(({ href, label }, index) => (
+                  <Link key={href} href={href} onClick={closeMenu} className={"ui-button ui-quiet w-full !justify-start " + (index < 2 ? "lg:hidden" : "")}>
+                    {label}
+                  </Link>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => { closeMenu(); onOpenOrders(); }}
+                  className="ui-button ui-quiet w-full !justify-start lg:hidden"
+                >
+                  {t.topBar.orders}
+                  {ordersCount > 0 && <span className="text-xs tabular-nums text-muted">{ordersCount}</span>}
+                </button>
+                <button
+                  type="button"
+                  disabled={connecting}
+                  onClick={() => { closeMenu(); void (walletAddress ? handleDisconnect() : handleConnect()); }}
+                  className="ui-button ui-quiet w-full !justify-start lg:hidden"
+                >
+                  {walletAction}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { closeMenu(); onToggleDemo(); }}
+                  aria-pressed={demoOpen}
+                  className="ui-button ui-quiet w-full !justify-between"
+                  title={t.topBar.demoShortcutTitle}
+                >
+                  {t.topBar.demo}
+                  <kbd className="rounded border border-line px-1.5 py-0.5 text-xs">D</kbd>
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-2 px-3 pt-2 text-sm">
+                <span>{t.workspace.language}</span>
+                <div className="inline-flex gap-0.5 rounded-md bg-recess p-0.5" role="group" aria-label={t.workspace.language}>
+                  {(["ka", "en"] as const).map((choice) => (
+                    <button
+                      key={choice}
+                      type="button"
+                      lang={choice}
+                      aria-label={choice === "ka" ? "ქართული" : "English"}
+                      aria-pressed={lang === choice}
+                      onClick={() => setLang(choice)}
+                      className="min-h-8 min-w-9 rounded px-2 text-xs font-semibold text-secondary transition-colors aria-pressed:bg-ink aria-pressed:text-inverse"
+                    >
+                      {choice === "ka" ? "ქარ" : "EN"}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-          ) : (
-            <button
-              type="button"
-              disabled={connecting}
-              onClick={handleConnect}
-              className="inline-flex items-center gap-1.5 rounded-md border border-ink bg-ink px-3 py-1 font-display text-[11px] font-bold text-inverse transition hover:bg-ink/90 disabled:opacity-60"
-              title={hasPhantom ? t.topBar.phantomTooltipInstalled : t.topBar.phantomTooltipMissing}
-            >
-              <span className="h-1.5 w-1.5 rounded-md bg-recess" />
-              <span>{connecting ? t.topBar.connecting : t.topBar.connectPhantom}</span>
-            </button>
-          )}
+          </details>
         </div>
       </div>
 
       {walletError && (
-        <div className="mx-auto mt-2 flex max-w-[1640px] items-center justify-between gap-2 rounded-xl border border-warning bg-warning/15 px-3 py-1.5 text-[11px] text-ink">
+        <div role="status" className="mx-auto flex max-w-[1620px] items-center justify-between gap-4 border-t border-line px-[var(--workspace-gutter)] py-2 text-sm text-secondary">
           <span>
             {walletError}{" "}
-            <a
-              href="https://phantom.app/"
-              target="_blank"
-              rel="noreferrer"
-              className="font-semibold underline"
-            >
+            <a href="https://phantom.app/" target="_blank" rel="noreferrer" className="font-medium text-ink underline underline-offset-2">
               phantom.app ↗
             </a>
           </span>
-          <button
-            type="button"
-            onClick={() => setWalletError(null)}
-            className="font-bold text-secondary hover:text-ink"
-          >
-            ✕
+          <button type="button" onClick={() => setWalletError(null)} aria-label={t.drawer.close} className="ui-button ui-quiet !p-2">
+            <WorkspaceIcon name="close" size={18} />
           </button>
         </div>
       )}

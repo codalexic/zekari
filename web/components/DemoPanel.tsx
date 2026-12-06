@@ -14,6 +14,7 @@ import {
 } from "@/lib/api";
 import { formatLari } from "@/lib/format";
 import { useLang } from "@/lib/lang";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 
 export function DemoPanel({
   open,
@@ -64,20 +65,21 @@ export function DemoPanel({
   }
 
   return (
-    <aside className="fixed bottom-4 right-4 z-50 w-[min(92vw,390px)] rounded-2xl border-2 border-line-strong bg-ink p-4 text-paper shadow-2xl">
-      <div className="flex items-center justify-between gap-2 border-b border-paper/15 pb-2.5">
+    <aside className="workspace-enter fixed bottom-4 right-4 z-50 max-h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),390px)] overflow-y-auto overscroll-contain rounded-panel border border-line-strong bg-surface p-4 text-ink shadow-xl">
+      <div className="flex items-center justify-between gap-2 border-b border-line pb-2.5">
         <div className="flex items-center gap-2">
           <span className="rounded bg-recess px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">
             D
           </span>
-          <h3 className="font-display text-sm font-bold text-paper">{t.demo.title}</h3>
+          <h3 className="font-display text-sm font-bold text-ink">{t.demo.title}</h3>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-md px-2 py-0.5 text-xs text-paper/70 hover:bg-paper/10 hover:text-paper"
+          aria-label={t.drawer.close}
+          className="ui-button ui-quiet !p-2"
         >
-          ✕
+          <WorkspaceIcon name="close" size={18} />
         </button>
       </div>
 
@@ -115,7 +117,7 @@ export function DemoPanel({
             className={`rounded-xl border px-3 py-2 font-display font-bold transition ${
               settings.declineNextTbc
                 ? "border-warning bg-warning-tint text-warning"
-                : "border-paper/25 bg-paper/10 text-paper hover:bg-paper/20"
+                : "border-line-strong bg-recess text-ink hover:bg-line"
             }`}
           >
             {settings.declineNextTbc ? t.demo.declineReady : t.demo.declineBtn}
@@ -135,19 +137,19 @@ export function DemoPanel({
               return JSON.stringify(res.data);
             })
           }
-          className="w-full rounded-xl border border-danger/80 bg-danger/20 px-3 py-2 font-display font-bold text-paper transition hover:bg-danger"
+          className="w-full rounded-xl border border-danger/80 bg-danger/20 px-3 py-2 font-display font-bold text-ink transition hover:bg-danger hover:text-on-danger"
         >
           {busy === "hijack" ? t.demo.hijackRunning : t.demo.hijackBtn}
         </button>
 
-        <div className="space-y-2 rounded-xl border border-paper/15 bg-paper/5 p-2.5">
+        <div className="space-y-2 rounded-xl border border-line bg-paper p-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-paper/70">{t.demo.orderActions}</span>
+            <span className="text-[11px] font-semibold text-secondary">{t.demo.orderActions}</span>
             {orders.length > 0 ? (
               <select
                 value={activeOrderId}
                 onChange={(e) => setSelectedOrderId(e.target.value)}
-                className="rounded-md border border-paper/20 bg-ink px-2 py-0.5 font-mono text-[11px] text-inverse focus:outline-none"
+                className="rounded-md border border-line-strong bg-recess px-2 py-1.5 font-mono text-xs text-ink"
               >
                 {orders.map((o) => (
                   <option key={o.order_id} value={o.order_id}>
@@ -156,7 +158,7 @@ export function DemoPanel({
                 ))}
               </select>
             ) : (
-              <span className="text-[10px] text-paper/45">{t.demo.noOrder}</span>
+              <span className="text-[10px] text-secondary">{t.demo.noOrder}</span>
             )}
           </div>
 
@@ -170,7 +172,7 @@ export function DemoPanel({
                   return `#${r.order_id}: ${t.orderStatus.shipped}`;
                 })
               }
-              className="rounded-lg border border-paper/20 bg-paper/10 px-2 py-1.5 font-medium hover:bg-paper/20 disabled:opacity-35"
+              className="rounded-lg border border-line-strong bg-recess px-2 py-1.5 font-medium hover:bg-line disabled:opacity-35"
             >
               {t.demo.shippedBtn}
             </button>
@@ -183,7 +185,7 @@ export function DemoPanel({
                   return `#${r.order_id}: ${t.orderStatus.delivered}`;
                 })
               }
-              className="rounded-lg border border-paper/20 bg-paper/10 px-2 py-1.5 font-medium hover:bg-paper/20 disabled:opacity-35"
+              className="rounded-lg border border-line-strong bg-recess px-2 py-1.5 font-medium hover:bg-line disabled:opacity-35"
             >
               {t.demo.deliveredBtn}
             </button>
@@ -196,7 +198,7 @@ export function DemoPanel({
                   return `#${r.order_id}: ${t.orderStatus[r.status] || r.status}`;
                 })
               }
-              className="rounded-lg border border-paper/20 bg-paper/10 px-2 py-1.5 font-medium hover:bg-paper/20 disabled:opacity-35"
+              className="rounded-lg border border-line-strong bg-recess px-2 py-1.5 font-medium hover:bg-line disabled:opacity-35"
             >
               {t.demo.damagedBtn}
             </button>
@@ -209,7 +211,7 @@ export function DemoPanel({
                   return `#${r.order_id}: ${r.courier}`;
                 })
               }
-              className="rounded-lg border border-paper/20 bg-paper/10 px-2 py-1.5 font-medium hover:bg-paper/20 disabled:opacity-35"
+              className="rounded-lg border border-line-strong bg-recess px-2 py-1.5 font-medium hover:bg-line disabled:opacity-35"
             >
               {t.demo.noShipBtn}
             </button>
@@ -227,7 +229,7 @@ export function DemoPanel({
               return t.demo.resetDoneMsg;
             })
           }
-          className="w-full rounded-xl border border-paper/25 bg-paper/10 px-3 py-2 font-display font-bold text-paper transition hover:border-line-strong hover:text-paper disabled:opacity-50"
+          className="w-full rounded-xl border border-line-strong bg-recess px-3 py-2 font-display font-bold text-ink transition hover:border-line-strong hover:text-ink disabled:opacity-50"
         >
           {busy === "reset" ? t.demo.resetting : t.demo.resetBtn}
         </button>
@@ -235,7 +237,7 @@ export function DemoPanel({
         {feedback && (
           <div
             className={`rounded-lg px-2.5 py-2 text-[11px] leading-snug ${
-              feedback.kind === "ok" ? "bg-recess/20 text-inverse" : "bg-danger-tint text-danger"
+              feedback.kind === "ok" ? "bg-recess text-ink" : "bg-danger-tint text-danger"
             }`}
           >
             {feedback.text}

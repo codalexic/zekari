@@ -11,10 +11,10 @@ const styles = {
 } satisfies Record<Decision, string>;
 
 export function StatusChip({ decision }: { decision: Decision }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
 
   return (
-    <span className={'inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ' + styles[decision]}>
+    <span lang={lang} className={'inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ' + styles[decision]}>
       <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
         {decision === "allow" && <>
           <circle cx="8" cy="8" r="7" fill="currentColor" />

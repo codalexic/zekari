@@ -5,6 +5,7 @@ import type { EscrowState, Order, RefundVerdict } from "@zekari/shared";
 import { getEscrow, requestManualRefund, requestPhotoRefund } from "@/lib/api";
 import { explorerTxUrl, formatCountdown, formatLari, isRealSolanaTx, SHOP_META } from "@/lib/format";
 import { useLang } from "@/lib/lang";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 
 const REFUND_WINDOW_MS = 120_000;
 
@@ -79,7 +80,7 @@ export function OrderDrawer({
   onClose: () => void;
   onOrderUpdated: (orderId: string, patch: Partial<Order>) => void;
 }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const [now, setNow] = useState(() => Date.now());
   const [escrow, setEscrow] = useState<{ state: EscrowState; amount: number } | null>(null);
   const [escrowLoading, setEscrowLoading] = useState(false);
@@ -93,6 +94,19 @@ export function OrderDrawer({
   const [refundError, setRefundError] = useState<string | null>(null);
   const [verdictsByOrder, setVerdictsByOrder] = useState<Record<string, RefundVerdict>>({});
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
+    const trigger = document.activeElement;
+    dialog.showModal();
+
+    return () => {
+      dialog.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, [open]);
 
   const selected =
     orders.find((o) => o.order_id === selectedOrderId) ?? (orders.length > 0 ? orders[orders.length - 1] : null);
@@ -273,21 +287,28 @@ export function OrderDrawer({
   const activeVerdict = selected ? verdictsByOrder[selected.order_id] : undefined;
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-ink/45 backdrop-blur-[1px]">
-      <div className="flex h-full w-full max-w-md flex-col border-l border-ink/20 bg-paper shadow-2xl">
-        <div className="flex items-center justify-between border-b border-ink/15 bg-surface px-5 py-3.5">
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="order-drawer-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className="order-drawer fixed inset-y-0 left-auto right-0 m-0 h-full max-h-dvh w-full max-w-lg overflow-hidden border-l border-line bg-surface p-0 text-ink shadow-xl"
+    >
+      <div className="flex h-full min-h-0 flex-col">
+        <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
           <div>
-            <h2 className="font-display text-base font-bold text-ink">{t.drawer.title}</h2>
-            <p className="text-[11px] text-muted">{t.drawer.subtitle}</p>
+            <h2 id="order-drawer-title" className="text-panel-title font-medium">{t.drawer.title}</h2>
+            <p className="mt-1 text-sm text-secondary">{t.drawer.subtitle}</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md border border-ink/15 bg-paper px-2.5 py-1 text-xs font-semibold text-ink hover:border-ink"
-          >
-            {t.drawer.close}
+          <button type="button" onClick={onClose} aria-label={t.drawer.close} className="ui-button ui-quiet !p-2">
+            <WorkspaceIcon name="close" />
           </button>
-        </div>
+        </header>
 
         {orders.length > 1 && (
           <div className="flex gap-1.5 overflow-x-auto border-b border-ink/10 bg-surface/70 px-4 py-2">
@@ -308,11 +329,11 @@ export function OrderDrawer({
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
           {!selected ? (
             <div className="flex h-full flex-col items-center justify-center py-12 text-center">
-              <p className="font-display text-sm font-semibold text-secondary">{t.drawer.emptyTitle}</p>
-              <p className="mt-1 max-w-xs text-xs text-muted">{t.drawer.emptyDesc}</p>
+              <p className="text-card-title font-medium">{t.drawer.emptyTitle}</p>
+              <p className="mt-2 max-w-xs text-sm text-secondary">{t.drawer.emptyDesc}</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -509,7 +530,7 @@ export function OrderDrawer({
                           windowLeftMs > 0 ? "bg-recess text-ink" : "bg-danger/15 text-danger"
                         }`}
                       >
-                        {windowLeftMs > 0 ? formatCountdown(windowLeftMs) : t.drawer.windowClosed}
+                        {windowLeftMs > 0 ? formatCountdown(windowLeftMs, lang) : t.drawer.windowClosed}
                       </span>
                     )}
                   </div>
@@ -595,6 +616,6 @@ export function OrderDrawer({
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

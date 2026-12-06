@@ -35,6 +35,7 @@ import { OrderDrawer } from "./OrderDrawer";
 import type { PlanStep } from "./PlanChecklist";
 import { Inspector } from "./Inspector";
 import { TopBar } from "./TopBar";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 
 function isProductArray(v: unknown): v is SafeProduct[] {
   return (
@@ -74,6 +75,10 @@ export function ZekariWorkspace() {
   const [mobilePanel, setMobilePanel] = useState<"mandate" | "gate" | "receipts">("gate");
   const [paused, setPaused] = useState(false);
   const [selectedAuditSeq, setSelectedAuditSeq] = useState<number | null>(null);
+  const [animatedDecisionSeq, setAnimatedDecisionSeq] = useState<number | null>(null);
+  const decisionMotionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAuditSeq = useRef(0);
+  const approvalInFlight = useRef<{ orderId: string; submittedAt: number } | null>(null);
   // Mandate state
   const [mandate, setMandate] = useState<Mandate | null>(null);
   const [mandateTx, setMandateTx] = useState<string | null>(null);
@@ -222,6 +227,30 @@ export function ZekariWorkspace() {
         return;
       }
 
+      const fresh = entry.seq > lastAuditSeq.current;
+      if (fresh) lastAuditSeq.current = entry.seq;
+
+      const submittedApproval = approvalInFlight.current;
+      const fromApproval = submittedApproval && entry.order_id === submittedApproval.orderId
+        && Date.now() - submittedApproval.submittedAt < 15_000;
+      const isDecision = entry.action === "pay"
+        ? entry.decision === "allow" || entry.decision === "block"
+        : entry.action === "approval_decision" && entry.decision === "block";
+
+      // Archive replay still updates the UI, but only an action from this workspace gets a motion cue.
+      if (fresh && isDecision && entry.order_id && !entry.order_id.startsWith("RT-")
+          && (activeTurnIdRef.current || fromApproval)) {
+        if (fromApproval) approvalInFlight.current = null;
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          if (decisionMotionTimer.current) clearTimeout(decisionMotionTimer.current);
+          setAnimatedDecisionSeq(entry.seq);
+          decisionMotionTimer.current = setTimeout(() => {
+            setAnimatedDecisionSeq(null);
+            decisionMotionTimer.current = null;
+          }, 760);
+        }
+      }
+
       setStreamState("live");
       setAuditEntries((prev) => {
         if (prev.some((p) => p.seq === entry.seq)) return prev;
@@ -305,6 +334,10 @@ export function ZekariWorkspace() {
     };
   }, [streamNonce, refreshMandate, refreshApprovals, runVerifyAudit, updateOrder]);
 
+  useEffect(() => () => {
+    if (decisionMotionTimer.current) clearTimeout(decisionMotionTimer.current);
+  }, []);
+
   async function handleCreateMandate(params: MandateParams, signWithPhantom: boolean) {
     setMandateActionBusy(true);
     setMandateActionError(null);
@@ -353,9 +386,12 @@ export function ZekariWorkspace() {
         signedTx = await signApprovalTransaction(built.tx);
         setApprovalStatusText(t.approval.stepSubmit);
       }
+      const approval = pendingApprovals.find((candidate) => candidate.approval_id === approvalId);
+      if (approval) approvalInFlight.current = { orderId: approval.order_id, submittedAt: Date.now() };
       await decideApproval(approvalId, approve, signedTx);
       await Promise.all([refreshApprovals(), refreshMandate()]);
     } catch (err) {
+      approvalInFlight.current = null;
       setApprovalError(err instanceof Error ? err.message : t.approval.decisionError);
     } finally {
       setApprovalBusy(false);
@@ -603,6 +639,8 @@ export function ZekariWorkspace() {
   function handleDemoResetDone() {
     handleStop();
     setSelectedAuditSeq(null);
+    setAnimatedDecisionSeq(null);
+    approvalInFlight.current = null;
     setTurns([]);
     setHistory([]);
     setPlan([]);
@@ -632,18 +670,33 @@ export function ZekariWorkspace() {
   const activeRequestSeq = activeApproval
     ? [...payments].reverse().find((entry) => entry.decision === "approval" && entry.order_id === activeApproval.order_id)?.seq
     : undefined;
-  const paymentEntries = payments.filter((entry) => entry.seq !== activeRequestSeq).slice(-40);
+  const latestByOrder = new Map<string, number>();
+  for (const payment of payments) {
+    if (payment.order_id) latestByOrder.set(payment.order_id, payment.seq);
+  }
+  const paymentEntries = payments.filter((entry) => {
+    if (entry.seq === activeRequestSeq) return false;
+    return entry.decision !== "approval" || !entry.order_id || latestByOrder.get(entry.order_id) === entry.seq;
+  }).slice(-40);
   const inspected = auditEntries.find((entry) => entry.seq === selectedAuditSeq) ?? paymentEntries.at(-1);
+
+  function focusPanel(panel: "mandate" | "receipts") {
+    setMobilePanel(panel);
+    window.requestAnimationFrame(() => {
+      const region = document.getElementById("workspace-" + panel);
+      region?.scrollTo({ top: 0 });
+      region?.focus({ preventScroll: true });
+    });
+  }
 
   function inspectDecision(seq: number) {
     setSelectedAuditSeq(seq);
-    setMobilePanel("receipts");
+    focusPanel("receipts");
   }
 
   function editMandate() {
     setShowCreateForm(true);
-    setMobilePanel("mandate");
-    document.getElementById("workspace-mandate")?.scrollTo({ top: 0 });
+    focusPanel("mandate");
   }
 
   function togglePause() {
@@ -666,27 +719,34 @@ export function ZekariWorkspace() {
         onToggleDemo={() => setDemoOpen((v) => !v)}
       />
 
-      <main className="mx-auto grid min-h-0 w-full max-w-[1640px] flex-1 gap-3 p-3 sm:p-4 lg:grid-cols-[minmax(245px,1fr)_minmax(0,1.85fr)_minmax(260px,1.1fr)]">
-        <div id="workspace-mandate" className={(mobilePanel === "mandate" ? "block" : "hidden") + " min-h-0 overflow-y-auto lg:block"}>
-          <section className="rounded-panel border border-line bg-surface p-4">
+      <main className="mx-auto grid min-h-0 w-full max-w-[1620px] flex-1 grid-rows-[minmax(0,1fr)] gap-4 px-3 py-3 sm:px-[var(--workspace-gutter)] sm:py-5 lg:grid-cols-[minmax(214px,0.9fr)_minmax(0,2.3fr)_minmax(216px,1fr)] lg:gap-6 2xl:gap-9">
+        <aside
+          id="workspace-mandate"
+          tabIndex={-1}
+          aria-label={t.workspace.mandate}
+          className={(mobilePanel === "mandate" ? "block" : "hidden") + " min-h-0 min-w-0 overflow-y-auto overscroll-contain lg:block"}
+        >
+          <section className="px-3 py-4 sm:px-4 lg:px-1 lg:py-5">
             {mandateLoading ? (
-              <div className="space-y-3">
-                <div className="h-5 w-32 animate-pulse rounded bg-paper" />
-                <div className="h-24 animate-pulse rounded-xl bg-paper" />
-                <div className="h-10 animate-pulse rounded-xl bg-paper" />
+              <div role="status" aria-busy="true" className="space-y-5">
+                <h2 className="text-panel-title font-medium">{t.workspace.mandate}</h2>
+                <span className="sr-only">{t.workspace.loadingMandate}</span>
+                <div className="h-14 animate-pulse rounded-xl bg-recess" />
+                <div className="h-1 rounded-full bg-recess" />
               </div>
             ) : mandateError ? (
-              <div className="space-y-3">
-                <div className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-xs text-danger">
+              <div className="space-y-4">
+                <h2 className="text-panel-title font-medium">{t.workspace.mandate}</h2>
+                <p role="status" className="break-words text-sm text-danger">
                   {t.leftPanel.gatewayErrorPrefix} {mandateError}
-                </div>
+                </p>
                 <button
                   type="button"
                   onClick={() => {
                     setMandateLoading(true);
                     refreshMandate();
                   }}
-                  className="w-full rounded-xl border border-ink bg-surface px-3 py-2 text-xs font-bold text-ink hover:bg-recess/40"
+                  className="ui-button ui-outline"
                 >
                   {t.leftPanel.retry}
                 </button>
@@ -712,9 +772,9 @@ export function ZekariWorkspace() {
               />
             )}
           </section>
-        </div>
+        </aside>
 
-        <div id="workspace-gate" className={(mobilePanel === "gate" ? "block" : "hidden") + " min-h-0 lg:block"}>
+        <div id="workspace-gate" className={(mobilePanel === "gate" ? "block" : "hidden") + " min-h-0 min-w-0 lg:block"}>
           <Chat
             turns={turns}
             plan={plan}
@@ -728,8 +788,11 @@ export function ZekariWorkspace() {
             onOpenOrder={handleOpenOrder}
             paymentEntries={paymentEntries}
             selectedEntry={inspected?.seq ?? null}
+            animatedDecisionSeq={animatedDecisionSeq}
             onInspect={inspectDecision}
             onEditMandate={editMandate}
+            onShowMandate={() => focusPanel("mandate")}
+            mandateReady={!mandateLoading && !mandateError}
             paused={paused}
             pendingRequest={activeApproval ? (
               <ApprovalRequest
@@ -746,7 +809,12 @@ export function ZekariWorkspace() {
           />
         </div>
 
-        <div id="workspace-receipts" className={(mobilePanel === "receipts" ? "flex" : "hidden") + " min-h-0 flex-col gap-3 overflow-y-auto lg:flex"}>
+        <aside
+          id="workspace-receipts"
+          tabIndex={-1}
+          aria-label={t.workspace.inspector}
+          className={(mobilePanel === "receipts" ? "flex" : "hidden") + " min-h-0 min-w-0 flex-col gap-7 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 lg:flex lg:px-1 lg:py-5"}
+        >
           <Inspector
             entries={auditEntries}
             selected={inspected}
@@ -759,46 +827,42 @@ export function ZekariWorkspace() {
             onSelect={inspectDecision}
             onOpenOrder={handleOpenOrder}
           />
-          <section className="rounded-panel border border-line bg-surface p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <h3 className="font-display text-card-title font-semibold">
-                {t.workspace.receipts}
-              </h3>
-              <span className="text-xs tabular-nums text-secondary">{ordersList.length}</span>
+          <section aria-labelledby="receipts-title" className="border-t border-line pt-5">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h3 id="receipts-title" className="text-card-title font-medium">{t.workspace.receipts}</h3>
+              {ordersList.length > 0 && <span className="text-xs tabular-nums text-secondary">{ordersList.length}</span>}
             </div>
             {ordersList.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-ink/15 bg-paper/60 px-3 py-2.5 text-[11px] leading-relaxed text-muted">
-                {t.leftPanel.ordersEmpty}
-              </p>
+              <p className="text-sm text-secondary">{t.workspace.noReceipts}</p>
             ) : (
-              <div className="space-y-1.5">
-                {ordersList.map((order) => (
-                  <button
-                    key={order.order_id}
-                    type="button"
-                    onClick={() => handleOpenOrder(order.order_id)}
-                    className="flex w-full items-center justify-between rounded-md border border-line bg-paper px-3 py-2 text-left text-xs transition hover:border-ink hover:bg-recess/30"
-                  >
-                    <div>
-                      <span className="font-semibold text-ink">
-                        {t.shops[order.shop]} #{order.order_id}
+              <ul className="divide-y divide-line">
+                {[...ordersList].reverse().map((order) => (
+                  <li key={order.order_id}>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenOrder(order.order_id)}
+                      className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-2.5 text-left text-sm transition-colors hover:bg-recess"
+                    >
+                      <span className="min-w-0">
+                        <span className="block break-words font-medium">{t.shops[order.shop]} #{order.order_id}</span>
+                        <span className="block text-xs text-secondary">{t.orderStatus[order.status]}</span>
                       </span>
-                      <span className="block text-[10px] text-muted">
-                        {t.orderStatus[order.status]}
-                      </span>
-                    </div>
-                    <span className="font-display font-bold tabular-nums text-ink">
-                      {formatLari(order.total)}
-                    </span>
-                  </button>
+                      <span className="shrink-0 font-medium tabular-nums">{formatLari(order.total)}</span>
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </section>
-        </div>
+        </aside>
       </main>
 
-      <nav aria-label="Zekari" className="grid shrink-0 grid-cols-3 gap-1 border-t border-line bg-surface p-2 lg:hidden">
+      <nav
+        aria-label={t.workspace.navigation}
+        data-active-panel={mobilePanel}
+        className="workspace-tabs relative isolate grid shrink-0 grid-cols-3 gap-1 border-t border-line bg-surface px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
+      >
+        <div className="workspace-tab-track" aria-hidden="true"><span /></div>
         {(["mandate", "gate", "receipts"] as const).map((panel) => (
           <button
             key={panel}
@@ -806,10 +870,15 @@ export function ZekariWorkspace() {
             aria-pressed={mobilePanel === panel}
             aria-controls={"workspace-" + panel}
             onClick={() => setMobilePanel(panel)}
-            className="min-h-10 rounded-md px-2 text-sm font-medium text-secondary hover:bg-recess aria-pressed:bg-ink aria-pressed:text-inverse"
+            className="relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-recess/45 aria-pressed:text-ink"
           >
-            {t.workspace[panel]}
-            {panel === "gate" && activeApproval && <span className="ml-1 inline-block text-xs">(1)</span>}
+            <WorkspaceIcon name={panel} />
+            <span className="flex flex-wrap items-baseline justify-center gap-x-1">
+              {t.workspace[panel]}
+              {panel === "gate" && pendingApprovals.length > 0 && (
+                <span className="font-semibold tabular-nums text-warning">({pendingApprovals.length})</span>
+              )}
+            </span>
           </button>
         ))}
       </nav>
