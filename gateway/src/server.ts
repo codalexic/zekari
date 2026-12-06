@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { PORTS } from "@zekari/shared";
 import { auditRoutes } from "./routes/audit.js";
 import { mcpRoutes } from "./routes/mcp.js";
+import { redteamRoutes } from "./routes/redteam.js";
 import { mandateRoutes } from "./routes/mandates.js";
 import { webhookRoutes } from "./routes/webhooks.js";
 import { demoRoutes } from "./routes/demo.js";
@@ -32,6 +33,7 @@ app.use(webhookRoutes);
 app.use(demoRoutes);
 app.use(refundRoutes);
 app.use(approvalRoutes);
+app.use(redteamRoutes);
 
 app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   res.status(err instanceof ZodError ? 400 : err.status ?? 500).json({ error: err.message });

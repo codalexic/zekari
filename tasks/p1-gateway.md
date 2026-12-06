@@ -39,7 +39,7 @@ Don't edit: `web/`, `merchants/`, `program/`, or Khatia's gateway files (`rails/
 ## Gate 3: depth
 
 - [ ] #14 **W2** `GET /verify/:order_id`: recompute the audit chain for the order's rows and compare each `anchor_tx` Memo on-chain with the row's chain head. Return `{ ok, rows, broken_at? }`. _(needs #9, #10; blocks #25)_
-- [ ] #15 **W3** `scripts/attacks.ts` + `POST /redteam/run { shield: boolean }`: the attack list in PLAN §10 W3, each one a direct gateway call (not the LLM). Returns `{ attack, blocked_by: "shield" | "chain" | null }[]`. _(needs #6; blocks #26)_
+- [x] #15 **W3** `scripts/attacks.ts` + `POST /redteam/run { shield: boolean }`: the attack list in PLAN §10 W3, each one a direct gateway call (not the LLM). Returns `{ attack, blocked_by: "shield" | "chain" | null }[]`. _(needs #6; blocks #26)_
 
 ## You provide (others build on these)
 
