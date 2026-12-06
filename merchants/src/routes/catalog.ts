@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { SHOPS, Shop } from "@probo/shared";
+import { SHOPS, Shop } from "@zekari/shared";
 import { getProduct, search } from "../store.js";
 
 export const catalogRoutes = Router();

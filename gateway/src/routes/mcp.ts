@@ -2,13 +2,13 @@ import { Router } from "express";
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { Shop } from "@probo/shared";
+import { Shop } from "@zekari/shared";
 import * as tools from "../tools.js";
 
 const reply = (result: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(result) }] });
 
 function buildServer() {
-  const server = new McpServer({ name: "probo-shield", version: "0.1.0" });
+  const server = new McpServer({ name: "zekari-shield", version: "0.1.0" });
 
   server.registerTool(
     "search_products",
@@ -28,7 +28,7 @@ function buildServer() {
   server.registerTool(
     "checkout",
     {
-      description: "Create an order at one shop. Returns a CartMandate signed by the shop, checked by Probo Shield.",
+      description: "Create an order at one shop. Returns a CartMandate signed by the shop, checked by Zekari Shield.",
       inputSchema: { shop: Shop, items: z.array(z.object({ sku: z.string(), qty: z.number().int().positive() })).min(1) },
     },
     async (input) => reply(await tools.checkout(input)),

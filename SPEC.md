@@ -1,4 +1,4 @@
-# Probo spec
+# Zekari spec
 
 GAIA National AI Hackathon, Dec 5–6 2026.
 
@@ -10,14 +10,14 @@ An AI agent that shops Georgian online stores and pays within limits the user si
 user (web + Phantom) ──task──▶ agent (Claude, in web/api/agent)
                                   │ MCP, the agent's only connection
                                   ▼
-                          gateway = Probo Shield
+                          gateway = Zekari Shield
                           · sanitises merchant data
                           · checks actions against the mandate
                           · holds the agent key, signs txs
                           · hash-chained audit log
                            │            │              │
                            ▼            ▼              ▼
-                     merchants     probo_vault     TBC mock rail
+                     merchants     zekari_vault     TBC mock rail
                      (2 shops)     (devnet)
 ```
 
@@ -43,7 +43,7 @@ Source of truth: `packages/shared/src/index.ts`.
 - Block codes: MERCHANT_NOT_ALLOWED, CATEGORY_NOT_ALLOWED, OVER_LIMIT, NEEDS_APPROVAL, APPROVAL_REJECTED, INJECTION_DETECTED, PRICE_MISMATCH, PAYMENT_DECLINED, MANDATE_EXPIRED, MANDATE_REVOKED, TIMEOUT, INTERNAL_ERROR.
 - AP2-style mandates: IntentMandate (owner-signed, sha256 stored on-chain), CartMandate (merchant-signed, ed25519 over `cart_hash`), PaymentMandate (gateway, after paying).
 
-## Program: probo_vault
+## Program: zekari_vault
 
 | Instruction | Signer | Does |
 |---|---|---|
@@ -60,7 +60,7 @@ Mandate: owner, agent, arbiter, mint, max_total, max_per_tx, approval_threshold,
 
 Errors: MerchantNotAllowed, CategoryNotAllowed, OverPerTxLimit, OverTotalLimit, NeedsApproval, MandateExpired, Revoked, WrongState, WindowClosed.
 
-## Gateway (Probo Shield)
+## Gateway (Zekari Shield)
 
 Agent tools:
 
@@ -81,7 +81,7 @@ Firewall on every merchant response:
 1. Strip zero-width and tag characters (U+200B–U+200F, U+2060, U+FEFF, U+E0000–U+E007F), HTML, CSS-hidden text.
 2. Rules (ka/en/ru): "ignore previous", "გადაიხადე", "send to", base58 wallets, URLs.
 3. Haiku classifier `{injection, confidence, reason}`, 4 s timeout, rules only on timeout.
-4. Flagged: description → `[removed by Probo Shield]`, INJECTION_DETECTED audit row.
+4. Flagged: description → `[removed by Zekari Shield]`, INJECTION_DETECTED audit row.
 
 Approval: gateway builds a fresh tx, Phantom signs as owner, gateway adds the agent signature and submits. `DEMO_OWNER=true` uses a server-side owner key (mock).
 

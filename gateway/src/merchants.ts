@@ -1,4 +1,4 @@
-import { CartMandate, PORTS, Product, type Shop } from "@probo/shared";
+import { CartMandate, PORTS, Product, type Shop } from "@zekari/shared";
 
 const BASE = process.env.MERCHANTS_URL || `http://localhost:${PORTS.merchants}`;
 

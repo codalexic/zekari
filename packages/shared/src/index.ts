@@ -90,7 +90,7 @@ export type BlockCode =
 // what every gateway tool returns to the agent
 export type ToolResult<T = unknown> = { ok: true; data: T } | { ok: false; blocked: { code: BlockCode; reason: string } };
 
-// a product after Probo Shield has looked at it
+// a product after Zekari Shield has looked at it
 export type SafeProduct = Product & { quarantined: boolean; quarantine_reason?: string };
 
 export type Category = z.infer<typeof Category>;

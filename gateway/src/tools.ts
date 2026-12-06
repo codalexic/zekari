@@ -1,4 +1,4 @@
-import type { BlockCode, Product, Shop, ToolResult } from "@probo/shared";
+import type { BlockCode, Product, Shop, ToolResult } from "@zekari/shared";
 import { audit } from "./audit.js";
 import * as merchants from "./merchants.js";
 import { checkCart } from "./cart.js";

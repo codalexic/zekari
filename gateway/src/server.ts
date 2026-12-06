@@ -1,7 +1,7 @@
 import "./env.js";
 import express from "express";
 import { ZodError } from "zod";
-import { PORTS } from "@probo/shared";
+import { PORTS } from "@zekari/shared";
 import { auditRoutes } from "./routes/audit.js";
 import { mcpRoutes } from "./routes/mcp.js";
 
