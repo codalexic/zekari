@@ -1,51 +1,14 @@
 "use client";
 
 import type { AuditEntry } from "@zekari/shared";
-import {
-  BLOCK_EXPLANATIONS,
-  explorerTxUrl,
-  extractTxSig,
-  findBlockCode,
-  formatTime,
-  isRealSolanaTx,
-} from "@/lib/format";
+import { explorerTxUrl, extractTxSig, findBlockCode, formatTime, isRealSolanaTx } from "@/lib/format";
+import { useLang } from "@/lib/lang";
 
-const ACTOR_LABELS: Record<AuditEntry["actor"], string> = {
-  agent: "აგენტი",
-  gateway: "Shield",
-  merchant: "მაღაზია",
-  human: "მფლობელი",
-  arbiter: "არბიტრი",
-};
-
-const DECISION_STYLE: Record<
-  AuditEntry["decision"],
-  { border: string; bg: string; badge: string; label: string }
-> = {
-  allow: {
-    border: "border-l-lime-strong",
-    bg: "bg-white",
-    badge: "bg-lime text-ink",
-    label: "დაშვებულია",
-  },
-  block: {
-    border: "border-l-danger",
-    bg: "bg-danger/[0.04]",
-    badge: "bg-danger text-white",
-    label: "დაბლოკილია",
-  },
-  approval: {
-    border: "border-l-warning",
-    bg: "bg-warning/[0.09]",
-    badge: "bg-warning text-ink",
-    label: "დადასტურება",
-  },
-  info: {
-    border: "border-l-ink/35",
-    bg: "bg-paper/60",
-    badge: "bg-ink/10 text-ink/80",
-    label: "ინფო",
-  },
+const DECISION_STYLE: Record<AuditEntry["decision"], { border: string; bg: string; badge: string }> = {
+  allow: { border: "border-l-lime-strong", bg: "bg-white", badge: "bg-lime text-ink" },
+  block: { border: "border-l-danger", bg: "bg-danger/[0.04]", badge: "bg-danger text-white" },
+  approval: { border: "border-l-warning", bg: "bg-warning/[0.09]", badge: "bg-warning text-ink" },
+  info: { border: "border-l-ink/35", bg: "bg-paper/60", badge: "bg-ink/10 text-ink/80" },
 };
 
 export function ShieldFeed({
@@ -65,6 +28,7 @@ export function ShieldFeed({
   onVerify: () => void;
   onOpenOrder: (orderId: string) => void;
 }) {
+  const { t } = useLang();
   const ordered = [...entries].reverse();
 
   return (
@@ -73,14 +37,14 @@ export function ShieldFeed({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h2 className="font-display text-sm font-bold tracking-tight text-ink">
-              Zekari Shield
+              {t.shield.title}
             </h2>
             <span
               className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                 shieldOn ? "bg-lime text-ink" : "bg-danger text-white"
               }`}
             >
-              {shieldOn ? "ფარი ჩართულია" : "ფარი გამორთულია"}
+              {shieldOn ? t.shield.on : t.shield.off}
             </span>
           </div>
 
@@ -96,10 +60,10 @@ export function ShieldFeed({
             />
             <span className="font-medium text-ink/65">
               {connectionState === "live"
-                ? "ცოცხალი"
+                ? t.shield.live
                 : connectionState === "connecting"
-                  ? "კავშირი..."
-                  : "გათიშულია"}
+                  ? t.shield.connecting
+                  : t.shield.disconnected}
             </span>
           </div>
         </div>
@@ -120,30 +84,30 @@ export function ShieldFeed({
           >
             <span>
               {chainStatus.loading
-                ? "ჯაჭვის შემოწმება..."
+                ? t.shield.verifying
                 : chainStatus.ok === true
-                  ? "✓ ჰეშ-ჯაჭვი დაცულია"
+                  ? t.shield.chainIntact
                   : chainStatus.ok === false
-                    ? `✕ ჯაჭვი დარღვეულია (#${chainStatus.broken})`
-                    : "შემოწმება ვერ მოხერხდა"}
+                    ? t.shield.chainBroken(chainStatus.broken)
+                    : t.shield.verifyFailed}
             </span>
           </button>
 
           <span className="font-mono text-[11px] text-ink/45">
-            {entries.length} ჩანაწერი
+            {t.shield.entriesCount(entries.length)}
           </span>
         </div>
       </div>
 
       {connectionState === "error" && (
         <div className="flex items-center justify-between gap-2 border-b border-danger/20 bg-danger/10 px-4 py-2 text-xs text-danger">
-          <span>აუდიტის ნაკადთან კავშირი გაწყდა</span>
+          <span>{t.shield.streamDisconnected}</span>
           <button
             type="button"
             onClick={onReconnect}
             className="rounded-md border border-danger/40 bg-white px-2 py-0.5 font-semibold text-danger hover:bg-danger hover:text-white"
           >
-            თავიდან
+            {t.shield.reconnect}
           </button>
         </div>
       )}
@@ -160,18 +124,14 @@ export function ShieldFeed({
           </div>
         ) : ordered.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center py-10 text-center">
-            <p className="font-display text-sm font-semibold text-ink/75">
-              აუდიტის ჩანაწერები ჯერ არ არის
-            </p>
-            <p className="mt-1 max-w-[230px] text-xs text-ink/50">
-              მანდატის შექმნისა და აგენტის თითოეული ნაბიჯის ჰეშ-დაცული ჩანაწერი აქ გამოჩნდება.
-            </p>
+            <p className="font-display text-sm font-semibold text-ink/75">{t.shield.emptyTitle}</p>
+            <p className="mt-1 max-w-[230px] text-xs text-ink/50">{t.shield.emptyDesc}</p>
           </div>
         ) : (
           ordered.map((entry) => {
             const style = DECISION_STYLE[entry.decision];
             const blockCode = findBlockCode(entry.reason);
-            const explained = blockCode ? BLOCK_EXPLANATIONS[blockCode] : null;
+            const explained = blockCode ? t.blocks[blockCode] : null;
             const tx = entry.anchor_tx || extractTxSig(entry.reason);
             const realTx = isRealSolanaTx(tx);
 
@@ -183,13 +143,13 @@ export function ShieldFeed({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${style.badge}`}>
-                      {style.label}
+                      {t.decisions[entry.decision]}
                     </span>
                     <span className="font-mono text-[11px] font-semibold text-ink">
                       {entry.action}
                     </span>
                     <span className="rounded bg-ink/[0.06] px-1.5 py-0.5 text-[10px] text-ink/65">
-                      {ACTOR_LABELS[entry.actor]}
+                      {t.actors[entry.actor]}
                     </span>
                   </div>
                   <span className="shrink-0 font-mono text-[10px] tabular-nums text-ink/45">
@@ -228,7 +188,7 @@ export function ShieldFeed({
                         onClick={() => onOpenOrder(entry.order_id!)}
                         className="rounded bg-paper px-1.5 py-0.5 text-ink/75 hover:bg-lime/50 hover:text-ink"
                       >
-                        შეკვეთა #{entry.order_id}
+                        {t.shield.orderPrefix} #{entry.order_id}
                       </button>
                     )}
 
@@ -240,7 +200,7 @@ export function ShieldFeed({
                           rel="noreferrer"
                           className="rounded bg-ink px-1.5 py-0.5 text-lime hover:opacity-85"
                         >
-                          Explorer ↗
+                          {t.shield.explorerShort}
                         </a>
                       ) : (
                         <span className="rounded bg-ink/[0.06] px-1.5 py-0.5 text-ink/60">

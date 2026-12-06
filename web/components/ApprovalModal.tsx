@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Approval, Order } from "@zekari/shared";
 import { MOCK_CHAIN } from "@/lib/api";
 import { formatCountdown, formatLari, SHOP_META } from "@/lib/format";
+import { useLang } from "@/lib/lang";
 import { shortAddress } from "@/lib/phantom";
 
 const APPROVAL_TTL_MS = 5 * 60_000;
@@ -25,6 +26,7 @@ export function ApprovalModal({
   error: string | null;
   onDecide: (approvalId: string, approve: boolean, usePhantom: boolean) => Promise<void>;
 }) {
+  const { t } = useLang();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export function ApprovalModal({
               !
             </span>
             <h2 id="approval-modal-title" className="font-display text-sm font-bold">
-              მფლობელის დადასტურება საჭიროა
+              {t.approval.title}
             </h2>
           </div>
           <span className="rounded-md bg-ink/15 px-2 py-0.5 font-mono text-xs font-bold tabular-nums">
@@ -64,13 +66,11 @@ export function ApprovalModal({
         </div>
 
         <div className="space-y-4 p-5">
-          <p className="text-xs leading-relaxed text-ink/75">
-            ეს შესყიდვა აღემატება შენს მიერ დაყენებულ ავტომატურ ზღვარს. აგენტი იცდის შენს გადაწყვეტილებას.
-          </p>
+          <p className="text-xs leading-relaxed text-ink/75">{t.approval.desc}</p>
 
           <div className="rounded-xl border border-ink/15 bg-white p-4">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium text-ink/60">გადასახდელი თანხა</span>
+              <span className="text-xs font-medium text-ink/60">{t.approval.amount}</span>
               <span className="font-display text-3xl font-bold tabular-nums text-ink">
                 {formatLari(approval.total)}
               </span>
@@ -78,25 +78,25 @@ export function ApprovalModal({
 
             <div className="mt-3 space-y-1.5 border-t border-ink/10 pt-3 text-xs">
               <div className="flex items-center justify-between">
-                <span className="text-ink/55">მაღაზია</span>
+                <span className="text-ink/55">{t.approval.shop}</span>
                 <span className="font-semibold text-ink">
-                  {shop.name} · {shop.railLabel}
+                  {t.shops[approval.shop]} · {shop.railLabel}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-ink/55">შეკვეთა</span>
+                <span className="text-ink/55">{t.approval.order}</span>
                 <span className="font-mono text-ink">#{approval.order_id}</span>
               </div>
               {order?.items && order.items.length > 0 && (
                 <div className="flex items-center justify-between">
-                  <span className="text-ink/55">ნივთები</span>
+                  <span className="text-ink/55">{t.approval.items}</span>
                   <span className="font-mono text-ink">
                     {order.items.map((i) => `${i.sku} ×${i.qty}`).join(", ")}
                   </span>
                 </div>
               )}
               <div className="flex items-center justify-between">
-                <span className="text-ink/55">ხელმოწერის რეჟიმი</span>
+                <span className="text-ink/55">{t.approval.mode}</span>
                 <span className="rounded bg-paper px-1.5 py-0.5 font-mono text-[11px] text-ink/80">
                   {preferPhantom
                     ? walletAddress
@@ -128,7 +128,7 @@ export function ApprovalModal({
               onClick={() => onDecide(approval.approval_id, false, false)}
               className="rounded-xl border border-danger bg-white px-4 py-2.5 font-display text-sm font-bold text-danger transition hover:bg-danger hover:text-white disabled:opacity-50"
             >
-              უარყოფა
+              {t.approval.reject}
             </button>
             <button
               type="button"
@@ -137,10 +137,10 @@ export function ApprovalModal({
               className="rounded-xl bg-ink px-4 py-2.5 font-display text-sm font-bold text-lime transition hover:bg-ink/90 disabled:opacity-50"
             >
               {submitting
-                ? "ხელმოწერა..."
+                ? t.approval.signing
                 : preferPhantom
-                  ? "Phantom-ით დადასტურება"
-                  : "დადასტურება"}
+                  ? t.approval.approvePhantom
+                  : t.approval.approve}
             </button>
           </div>
 
@@ -151,7 +151,7 @@ export function ApprovalModal({
               onClick={() => onDecide(approval.approval_id, true, false)}
               className="w-full rounded-xl border border-ink/20 bg-white px-3 py-1.5 text-[11px] font-medium text-ink/70 transition hover:border-ink hover:text-ink disabled:opacity-40"
             >
-              სერვერის გასაღებით დადასტურება (DEMO_OWNER fallback)
+              {t.approval.fallbackDemoOwner}
             </button>
           )}
         </div>

@@ -3,15 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { EscrowState, Order, RefundVerdict } from "@zekari/shared";
 import { getEscrow, requestManualRefund, requestPhotoRefund } from "@/lib/api";
-import {
-  CATEGORY_LABELS,
-  explorerTxUrl,
-  formatCountdown,
-  formatLari,
-  isRealSolanaTx,
-  ORDER_STATUS_LABELS,
-  SHOP_META,
-} from "@/lib/format";
+import { explorerTxUrl, formatCountdown, formatLari, isRealSolanaTx, SHOP_META } from "@/lib/format";
+import { useLang } from "@/lib/lang";
 
 const REFUND_WINDOW_MS = 120_000;
 
@@ -25,19 +18,9 @@ type SelectedPhoto = {
   sizeBytes: number;
 };
 
-const DEMO_PHOTOS: { label: string; path: string; name: string }[] = [
-  { label: "დემო: დაზიანებული ლეპტოპი", path: "/demo/damaged-laptop.jpg", name: "damaged-laptop.jpg" },
-  { label: "დემო: დაუზიანებელი ლეპტოპი", path: "/demo/ok-laptop.jpg", name: "ok-laptop.jpg" },
-];
+type TimelineKey = "funded" | "shipped" | "delivered" | "final";
 
-const TIMELINE_STEPS = [
-  { key: "funded", label: "დაფინანსდა", sub: "თანხა დაბლოკილია ესქროუში" },
-  { key: "shipped", label: "გაგზავნილია", sub: "კურიერმა ჩაიბარა შეკვეთა" },
-  { key: "delivered", label: "მიწოდებულია", sub: "დაიწყო დაბრუნების 120 წმ ფანჯარა" },
-  { key: "final", label: "დასრულება", sub: "გადარიცხვა მაღაზიაზე ან დაბრუნება" },
-] as const;
-
-function stepState(order: Order, key: (typeof TIMELINE_STEPS)[number]["key"]): "done" | "current" | "todo" {
+function stepState(order: Order, key: TimelineKey): "done" | "current" | "todo" {
   const rank: Record<Order["status"], number> = {
     created: 0,
     awaiting_approval: 0,
@@ -69,9 +52,9 @@ function blobToDataUrl(blob: Blob): Promise<string> {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") resolve(reader.result);
-      else reject(new Error("ფაილის წაკითხვა ვერ მოხერხდა"));
+      else reject(new Error("read failed"));
     };
-    reader.onerror = () => reject(new Error("ფაილის წაკითხვა ვერ მოხერხდა"));
+    reader.onerror = () => reject(new Error("read failed"));
     reader.readAsDataURL(blob);
   });
 }
@@ -96,6 +79,7 @@ export function OrderDrawer({
   onClose: () => void;
   onOrderUpdated: (orderId: string, patch: Partial<Order>) => void;
 }) {
+  const { t } = useLang();
   const [now, setNow] = useState(() => Date.now());
   const [escrow, setEscrow] = useState<{ state: EscrowState; amount: number } | null>(null);
   const [escrowLoading, setEscrowLoading] = useState(false);
@@ -143,7 +127,7 @@ export function OrderDrawer({
       .catch((err) => {
         if (!cancelled) {
           setEscrow(null);
-          setEscrowError(err instanceof Error ? err.message : "ესქროუს სტატუსის მიღება ვერ მოხერხდა");
+          setEscrowError(err instanceof Error ? err.message : "escrow error");
         }
       })
       .finally(() => {
@@ -156,6 +140,18 @@ export function OrderDrawer({
 
   if (!open) return null;
 
+  const timelineSteps: { key: TimelineKey; label: string; sub: string }[] = [
+    { key: "funded", label: t.drawer.steps.fundedTitle, sub: t.drawer.steps.fundedSub },
+    { key: "shipped", label: t.drawer.steps.shippedTitle, sub: t.drawer.steps.shippedSub },
+    { key: "delivered", label: t.drawer.steps.deliveredTitle, sub: t.drawer.steps.deliveredSub },
+    { key: "final", label: t.drawer.steps.finalTitle, sub: t.drawer.steps.finalSub },
+  ];
+
+  const demoPhotos = [
+    { label: t.drawer.demoDamaged, path: "/demo/damaged-laptop.jpg", name: "damaged-laptop.jpg" },
+    { label: t.drawer.demoOk, path: "/demo/ok-laptop.jpg", name: "ok-laptop.jpg" },
+  ];
+
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -164,11 +160,11 @@ export function OrderDrawer({
 
     const mediaType = normalizeMediaType(file.type);
     if (!mediaType) {
-      setRefundError("მხარდაჭერილია მხოლოდ JPEG, PNG ან WebP ფოტო.");
+      setRefundError(t.drawer.errMediaType);
       return;
     }
     if (file.size > 8 * 1024 * 1024) {
-      setRefundError("ფოტოს ზომა არ უნდა აღემატებოდეს 8 MB-ს.");
+      setRefundError(t.drawer.errFileSize);
       return;
     }
 
@@ -182,8 +178,8 @@ export function OrderDrawer({
         mediaType,
         sizeBytes: file.size,
       });
-    } catch (err) {
-      setRefundError(err instanceof Error ? err.message : "ფოტოს ჩატვირთვა ვერ მოხერხდა");
+    } catch {
+      setRefundError(t.drawer.errPhotoRead);
     } finally {
       setPhotoLoading(false);
     }
@@ -195,7 +191,7 @@ export function OrderDrawer({
     setRefundMessage(null);
     try {
       const res = await fetch(path, { signal: AbortSignal.timeout(10_000) });
-      if (!res.ok) throw new Error(`დემო ფოტო ვერ ჩაიტვირთა (${res.status})`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
       const mediaType = normalizeMediaType(blob.type) ?? "image/jpeg";
       const dataUrl = await blobToDataUrl(blob);
@@ -206,8 +202,8 @@ export function OrderDrawer({
         mediaType,
         sizeBytes: blob.size,
       });
-    } catch (err) {
-      setRefundError(err instanceof Error ? err.message : "დემო ფოტოს ჩატვირთვა ვერ მოხერხდა");
+    } catch {
+      setRefundError(t.drawer.errPhotoRead);
     } finally {
       setPhotoLoading(false);
     }
@@ -231,19 +227,17 @@ export function OrderDrawer({
       onOrderUpdated(selected.order_id, { status: nextStatus, ...(res.tx ? { tx: res.tx } : {}) });
       setRefundMessage(
         nextStatus === "refunded"
-          ? "AI არბიტრმა დაზიანება დაადასტურა — თანხა დაბრუნდა მანდატის საცავში და ბიუჯეტი აღდგა."
+          ? t.drawer.msgPhotoRefunded
           : nextStatus === "disputed"
-            ? "შეკვეთა გადავიდა დავის რეჟიმში ადამიანის განხილვისთვის."
-            : `შეკვეთის სტატუსი განახლდა: ${ORDER_STATUS_LABELS[nextStatus] || nextStatus}`,
+            ? t.drawer.msgPhotoDisputed
+            : t.drawer.msgStatusUpdated(t.orderStatus[nextStatus] || nextStatus),
       );
     } catch (err) {
       const status = (err as { status?: number }).status;
       if (status === 400) {
-        setRefundError(
-          "ფოტოს AI შეფასება gateway-ზე ჯერ არ არის ჩართული (#39). გამოიყენე ქვედა ღილაკი „ხელით დაზიანებულად მონიშვნა“.",
-        );
+        setRefundError(t.drawer.errPhotoVision400);
       } else {
-        setRefundError(err instanceof Error ? err.message : "ფოტოს შემოწმება ვერ შესრულდა");
+        setRefundError(err instanceof Error ? err.message : t.drawer.errPhotoRead);
       }
     } finally {
       setRefundLoading(null);
@@ -261,11 +255,11 @@ export function OrderDrawer({
       onOrderUpdated(selected.order_id, { status: nextStatus, ...(res.tx ? { tx: res.tx } : {}) });
       setRefundMessage(
         nextStatus === "refunded"
-          ? "თანხა დაბრუნდა მანდატის საცავში და ბიუჯეტი აღდგა (ხელით მონიშვნა)."
-          : `შეკვეთა გადავიდა სტატუსზე: ${ORDER_STATUS_LABELS[nextStatus] || nextStatus}`,
+          ? t.drawer.msgManualRefunded
+          : t.drawer.msgStatusUpdated(t.orderStatus[nextStatus] || nextStatus),
       );
     } catch (err) {
-      setRefundError(err instanceof Error ? err.message : "დაბრუნება ვერ შესრულდა");
+      setRefundError(err instanceof Error ? err.message : t.drawer.errPhotoRead);
     } finally {
       setRefundLoading(null);
     }
@@ -283,15 +277,15 @@ export function OrderDrawer({
       <div className="flex h-full w-full max-w-md flex-col border-l border-ink/20 bg-paper shadow-2xl">
         <div className="flex items-center justify-between border-b border-ink/15 bg-white px-5 py-3.5">
           <div>
-            <h2 className="font-display text-base font-bold text-ink">შეკვეთები და ესქროუ</h2>
-            <p className="text-[11px] text-ink/55">მიწოდების სტატუსი და დაბრუნების ფანჯარა</p>
+            <h2 className="font-display text-base font-bold text-ink">{t.drawer.title}</h2>
+            <p className="text-[11px] text-ink/55">{t.drawer.subtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="rounded-lg border border-ink/15 bg-paper px-2.5 py-1 text-xs font-semibold text-ink hover:border-ink"
           >
-            დახურვა ✕
+            {t.drawer.close}
           </button>
         </div>
 
@@ -317,12 +311,8 @@ export function OrderDrawer({
         <div className="flex-1 overflow-y-auto p-5">
           {!selected ? (
             <div className="flex h-full flex-col items-center justify-center py-12 text-center">
-              <p className="font-display text-sm font-semibold text-ink/75">
-                შეკვეთები ჯერ არ არის
-              </p>
-              <p className="mt-1 max-w-xs text-xs text-ink/50">
-                როგორც კი აგენტი შექმნის კალათას და გადაიხდის, შეკვეთის სტატუსი აქ გამოჩნდება.
-              </p>
+              <p className="font-display text-sm font-semibold text-ink/75">{t.drawer.emptyTitle}</p>
+              <p className="mt-1 max-w-xs text-xs text-ink/50">{t.drawer.emptyDesc}</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -330,13 +320,13 @@ export function OrderDrawer({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <span className="font-mono text-[11px] text-ink/50">
-                      შეკვეთა #{selected.order_id}
+                      {t.drawer.orderPrefix} #{selected.order_id}
                     </span>
                     <h3 className="font-display text-base font-bold text-ink">
-                      {SHOP_META[selected.shop].name}
+                      {t.shops[selected.shop]}
                     </h3>
                     <p className="text-[11px] text-ink/60">
-                      {SHOP_META[selected.shop].railLabel} · {CATEGORY_LABELS[selected.category]}
+                      {SHOP_META[selected.shop].railLabel} · {t.categories[selected.category]}
                     </p>
                   </div>
                   <div className="text-right">
@@ -344,7 +334,7 @@ export function OrderDrawer({
                       {formatLari(selected.total)}
                     </span>
                     <span className="mt-1 inline-block rounded-full bg-lime px-2 py-0.5 text-[10px] font-bold text-ink">
-                      {ORDER_STATUS_LABELS[selected.status]}
+                      {t.orderStatus[selected.status]}
                     </span>
                   </div>
                 </div>
@@ -366,9 +356,9 @@ export function OrderDrawer({
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-2.5 text-[11px]">
                   <span className="text-ink/55">
-                    ესქროუ:{" "}
+                    {t.drawer.escrowLabel}{" "}
                     <strong className="font-mono text-ink">
-                      {escrowLoading ? "იტვირთება..." : escrow ? escrow.state : "—"}
+                      {escrowLoading ? t.drawer.loading : escrow ? escrow.state : "—"}
                     </strong>
                   </span>
                   {selected.tx &&
@@ -390,11 +380,11 @@ export function OrderDrawer({
 
                 {selected.payment_mandate && (
                   <div className="mt-2 flex items-center justify-between rounded-lg bg-paper px-2.5 py-1.5 text-[11px] text-ink/75">
-                    <span>PaymentMandate</span>
+                    <span>{t.drawer.paymentMandate}</span>
                     <span className="font-semibold text-ink">
                       {selected.payment_mandate.human_approved
-                        ? "მფლობელის თანხმობით"
-                        : "აგენტის ავტო-გადახდა"}
+                        ? t.drawer.humanApproved
+                        : t.drawer.agentAuto}
                     </span>
                   </div>
                 )}
@@ -407,7 +397,7 @@ export function OrderDrawer({
                       onClick={() => setEscrowNonce((n) => n + 1)}
                       className="shrink-0 rounded border border-danger/40 bg-white px-2 py-0.5 font-semibold text-danger hover:bg-danger hover:text-white"
                     >
-                      თავიდან
+                      {t.drawer.retry}
                     </button>
                   </div>
                 )}
@@ -415,19 +405,19 @@ export function OrderDrawer({
 
               <div className="rounded-2xl border border-ink/15 bg-white p-4">
                 <h4 className="mb-3 font-display text-xs font-bold uppercase tracking-wide text-ink/70">
-                  ესქროუს ეტაპები
+                  {t.drawer.timelineTitle}
                 </h4>
                 <ol className="space-y-3">
-                  {TIMELINE_STEPS.map((step) => {
+                  {timelineSteps.map((step) => {
                     const state = stepState(selected, step.key);
                     const finalLabel =
                       step.key === "final"
                         ? selected.status === "refunded"
-                          ? "დაბრუნებულია (Refunded)"
+                          ? t.drawer.steps.refundedFinal
                           : selected.status === "released"
-                            ? "გადარიცხულია (Released)"
+                            ? t.drawer.steps.releasedFinal
                             : selected.status === "disputed"
-                              ? "დავის რეჟიმშია (Disputed)"
+                              ? t.drawer.steps.disputedFinal
                               : step.label
                         : step.label;
                     return (
@@ -469,22 +459,20 @@ export function OrderDrawer({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="font-display text-xs font-bold uppercase tracking-wide text-ink">
-                      AI არბიტრის ვერდიქტი
+                      {t.drawer.verdictTitle}
                     </h4>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        activeVerdict.damaged
-                          ? "bg-danger text-white"
-                          : "bg-ink text-lime"
+                        activeVerdict.damaged ? "bg-danger text-white" : "bg-ink text-lime"
                       }`}
                     >
-                      {activeVerdict.damaged ? "დაზიანებულია" : "დაზიანება არ ჩანს"}
+                      {activeVerdict.damaged ? t.drawer.verdictDamaged : t.drawer.verdictIntact}
                     </span>
                   </div>
 
                   <div className="mt-2.5">
                     <div className="flex items-center justify-between text-[11px] font-medium text-ink/75">
-                      <span>სანდოობა (ავტო-დაბრუნების ზღვარი ≥ 85%)</span>
+                      <span>{t.drawer.confidenceLabel}</span>
                       <span className="font-display font-bold tabular-nums text-ink">
                         {Math.round(activeVerdict.confidence * 100)}%
                       </span>
@@ -496,7 +484,9 @@ export function OrderDrawer({
                             ? "bg-ink"
                             : "bg-warning"
                         }`}
-                        style={{ width: `${Math.min(100, Math.round(activeVerdict.confidence * 100))}%` }}
+                        style={{
+                          width: `${Math.min(100, Math.round(activeVerdict.confidence * 100))}%`,
+                        }}
                       />
                     </div>
                   </div>
@@ -511,7 +501,7 @@ export function OrderDrawer({
                 <div className="space-y-3 rounded-2xl border-2 border-ink bg-white p-4">
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="font-display text-sm font-bold text-ink">
-                      პრობლემის შეტყობინება
+                      {t.drawer.reportTitle}
                     </h4>
                     {windowLeftMs !== null && (
                       <span
@@ -519,13 +509,11 @@ export function OrderDrawer({
                           windowLeftMs > 0 ? "bg-lime text-ink" : "bg-danger/15 text-danger"
                         }`}
                       >
-                        {windowLeftMs > 0 ? formatCountdown(windowLeftMs) : "ფანჯარა დაიხურა"}
+                        {windowLeftMs > 0 ? formatCountdown(windowLeftMs) : t.drawer.windowClosed}
                       </span>
                     )}
                   </div>
-                  <p className="text-xs leading-relaxed text-ink/65">
-                    ატვირთე მიწოდებული ნივთის ფოტო: Sonnet Vision შეადარებს კატალოგის სურათს და 85%+ სანდოობისას ავტომატურად დააბრუნებს თანხას.
-                  </p>
+                  <p className="text-xs leading-relaxed text-ink/65">{t.drawer.reportDesc}</p>
 
                   <div className="space-y-2">
                     <input
@@ -537,7 +525,7 @@ export function OrderDrawer({
                     />
 
                     <div className="grid grid-cols-2 gap-1.5">
-                      {DEMO_PHOTOS.map((item) => (
+                      {demoPhotos.map((item) => (
                         <button
                           key={item.path}
                           type="button"
@@ -551,9 +539,7 @@ export function OrderDrawer({
                     </div>
                   </div>
 
-                  {photoLoading && (
-                    <div className="h-32 animate-pulse rounded-xl bg-paper" />
-                  )}
+                  {photoLoading && <div className="h-32 animate-pulse rounded-xl bg-paper" />}
 
                   {photo && !photoLoading && (
                     <div className="overflow-hidden rounded-xl border border-ink/15 bg-paper">
@@ -578,9 +564,7 @@ export function OrderDrawer({
                     onClick={handlePhotoRefund}
                     className="w-full rounded-xl bg-ink px-4 py-2.5 font-display text-xs font-bold text-lime transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    {refundLoading === "photo"
-                      ? "AI არბიტრი ამოწმებს ფოტოს..."
-                      : "ფოტოს გაგზავნა და შეფასება"}
+                    {refundLoading === "photo" ? t.drawer.checkingPhoto : t.drawer.submitPhoto}
                   </button>
 
                   <div className="border-t border-ink/10 pt-2.5">
@@ -590,9 +574,7 @@ export function OrderDrawer({
                       onClick={handleReportDamagedManual}
                       className="w-full rounded-xl border border-danger/50 bg-white px-4 py-2 font-display text-xs font-bold text-danger transition hover:bg-danger hover:text-white disabled:opacity-50"
                     >
-                      {refundLoading === "manual"
-                        ? "დამუშავება..."
-                        : "ხელით დაზიანებულად მონიშვნა (Fallback)"}
+                      {refundLoading === "manual" ? t.drawer.processing : t.drawer.manualFallback}
                     </button>
                   </div>
                 </div>

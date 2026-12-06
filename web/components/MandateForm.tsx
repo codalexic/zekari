@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { CATEGORIES, SHOPS, type Category, type MandateParams, type Shop } from "@zekari/shared";
-import { CATEGORY_LABELS, nextFridayLocalInput, SHOP_META } from "@/lib/format";
+import { nextFridayLocalInput, SHOP_META } from "@/lib/format";
+import { useLang } from "@/lib/lang";
 import { shortAddress } from "@/lib/phantom";
 
 export function MandateForm({
@@ -16,15 +17,14 @@ export function MandateForm({
   submitting: boolean;
   error: string | null;
 }) {
+  const { t } = useLang();
   const [maxTotalGel, setMaxTotalGel] = useState("2000");
   const [maxPerTxGel, setMaxPerTxGel] = useState("2000");
   const [thresholdGel, setThresholdGel] = useState("1500");
   const [categories, setCategories] = useState<Category[]>(["electronics"]);
   const [shops, setShops] = useState<Shop[]>(["techhub", "saxli"]);
   const [expiresLocal, setExpiresLocal] = useState<string>(() => nextFridayLocalInput());
-  const [task, setTask] = useState(
-    "ლეპტოპი პროგრამირებისთვის (i7, 16GB, 1TB) და ლეპტოპის ჩანთა 2000 ₾-მდე",
-  );
+  const [task, setTask] = useState(t.mandateForm.defaultIntent);
   const [localError, setLocalError] = useState<string | null>(null);
 
   function toggleCategory(cat: Category) {
@@ -49,23 +49,23 @@ export function MandateForm({
     const expiresDate = new Date(expiresLocal);
 
     if (!Number.isFinite(maxTotal) || maxTotal <= 0) {
-      setLocalError("სრული ბიუჯეტი უნდა იყოს 0-ზე მეტი.");
+      setLocalError(t.mandateForm.errBudget);
       return;
     }
     if (!Number.isFinite(maxPerTx) || maxPerTx <= 0) {
-      setLocalError("ერთჯერადი ლიმიტი უნდა იყოს 0-ზე მეტი.");
+      setLocalError(t.mandateForm.errPerTx);
       return;
     }
     if (!Number.isFinite(threshold) || threshold < 0) {
-      setLocalError("დადასტურების ზღვარი არასწორია.");
+      setLocalError(t.mandateForm.errThreshold);
       return;
     }
     if (Number.isNaN(expiresDate.getTime()) || expiresDate.getTime() <= Date.now()) {
-      setLocalError("ვადის თარიღი მომავალში უნდა იყოს.");
+      setLocalError(t.mandateForm.errExpiry);
       return;
     }
     if (categories.length === 0 || shops.length === 0) {
-      setLocalError("აირჩიე მინიმუმ ერთი კატეგორია და ერთი მაღაზია.");
+      setLocalError(t.mandateForm.errSelection);
       return;
     }
 
@@ -77,7 +77,7 @@ export function MandateForm({
         categories,
         shops,
         expires_at: expiresDate.toISOString(),
-        task: task.trim() || "სავაჭრო მანდატი",
+        task: task.trim() || t.mandateForm.defaultIntent,
       },
       Boolean(walletAddress),
     );
@@ -88,15 +88,13 @@ export function MandateForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-3.5">
       <div>
-        <h3 className="font-display text-base font-bold text-ink">მანდატის შექმნა</h3>
-        <p className="mt-0.5 text-xs text-ink/60">
-          განსაზღვრე ლიმიტები, რომლებსაც აგენტი ვერასდროს გადააბიჯებს.
-        </p>
+        <h3 className="font-display text-base font-bold text-ink">{t.mandateForm.title}</h3>
+        <p className="mt-0.5 text-xs text-ink/60">{t.mandateForm.subtitle}</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2.5">
         <label className="block">
-          <span className="text-[11px] font-semibold text-ink/70">ბიუჯეტი (₾)</span>
+          <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.budgetLabel}</span>
           <input
             type="number"
             min={1}
@@ -108,7 +106,7 @@ export function MandateForm({
         </label>
 
         <label className="block">
-          <span className="text-[11px] font-semibold text-ink/70">მაქს. 1 შეკვეთა (₾)</span>
+          <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.perTxLabel}</span>
           <input
             type="number"
             min={1}
@@ -121,9 +119,7 @@ export function MandateForm({
       </div>
 
       <label className="block">
-        <span className="text-[11px] font-semibold text-ink/70">
-          დადასტურება ზემოთ (₾)
-        </span>
+        <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.thresholdLabel}</span>
         <input
           type="number"
           min={0}
@@ -132,13 +128,11 @@ export function MandateForm({
           onChange={(e) => setThresholdGel(e.target.value)}
           className="mt-1 w-full rounded-xl border border-ink/20 bg-paper px-3 py-2 font-display text-sm font-bold text-ink focus:border-ink focus:bg-white focus:outline-none"
         />
-        <span className="mt-1 block text-[10px] text-ink/50">
-          ამ თანხაზე მეტი შესყიდვა მოითხოვს შენს თანხმობას.
-        </span>
+        <span className="mt-1 block text-[10px] text-ink/50">{t.mandateForm.thresholdHint}</span>
       </label>
 
       <div>
-        <span className="text-[11px] font-semibold text-ink/70">ნებადართული კატეგორიები</span>
+        <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.categoriesLabel}</span>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {CATEGORIES.map((cat) => {
             const active = categories.includes(cat);
@@ -153,7 +147,7 @@ export function MandateForm({
                     : "border-ink/15 bg-paper text-ink/70 hover:border-ink/40"
                 }`}
               >
-                {CATEGORY_LABELS[cat]}
+                {t.categories[cat]}
               </button>
             );
           })}
@@ -161,7 +155,7 @@ export function MandateForm({
       </div>
 
       <div>
-        <span className="text-[11px] font-semibold text-ink/70">ნებადართული მაღაზიები</span>
+        <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.shopsLabel}</span>
         <div className="mt-1.5 grid grid-cols-1 gap-1.5">
           {SHOPS.map((shop) => {
             const active = shops.includes(shop);
@@ -177,7 +171,7 @@ export function MandateForm({
                     : "border-ink/15 bg-paper text-ink/60 hover:border-ink/40"
                 }`}
               >
-                <span className="font-semibold">{meta.name}</span>
+                <span className="font-semibold">{t.shops[shop]}</span>
                 <span className="font-mono text-[10px] text-ink/65">{meta.railLabel}</span>
               </button>
             );
@@ -186,7 +180,7 @@ export function MandateForm({
       </div>
 
       <label className="block">
-        <span className="text-[11px] font-semibold text-ink/70">მოქმედების ვადა</span>
+        <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.expiryLabel}</span>
         <input
           type="datetime-local"
           value={expiresLocal}
@@ -196,7 +190,7 @@ export function MandateForm({
       </label>
 
       <label className="block">
-        <span className="text-[11px] font-semibold text-ink/70">დავალების აღწერა (Intent)</span>
+        <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.intentLabel}</span>
         <textarea
           rows={2}
           value={task}
@@ -217,10 +211,10 @@ export function MandateForm({
         className="w-full rounded-xl bg-ink px-4 py-2.5 font-display text-sm font-bold text-lime transition hover:bg-ink/90 disabled:opacity-50"
       >
         {submitting
-          ? "ხელმოწერა..."
+          ? t.mandateForm.signing
           : walletAddress
-            ? `Phantom-ით ხელმოწერა (${shortAddress(walletAddress)})`
-            : "მანდატის ხელმოწერა"}
+            ? t.mandateForm.signPhantomButton(shortAddress(walletAddress))
+            : t.mandateForm.signButton}
       </button>
     </form>
   );

@@ -1,11 +1,14 @@
 "use client";
 
+import { useLang } from "@/lib/lang";
+
 export type PlanStep = {
   label: string;
   done: boolean;
 };
 
 export function PlanChecklist({ steps, streaming }: { steps: PlanStep[]; streaming?: boolean }) {
+  const { t } = useLang();
   if (steps.length === 0) return null;
 
   const doneCount = steps.filter((s) => s.done).length;
@@ -21,7 +24,7 @@ export function PlanChecklist({ steps, streaming }: { steps: PlanStep[]; streami
             }`}
           />
           <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-ink/80">
-            აგენტის გეგმა
+            {t.plan.title}
           </h3>
         </div>
         <span className="font-display text-xs font-semibold tabular-nums text-ink/60">
