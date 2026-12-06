@@ -71,6 +71,9 @@ export type Strings = {
     errBudget: string;
     errPerTx: string;
     errThreshold: string;
+    errPerTxOverBudget: string;
+    defaultIntent: string;
+    errThresholdOverPerTx: string;
     errExpiry: string;
     errSelection: string;
   };
@@ -522,6 +525,9 @@ export const STRINGS: Record<Lang, Strings> = {
       errBudget: "სრული ბიუჯეტი უნდა იყოს 0-ზე მეტი.",
       errPerTx: "ერთჯერადი ლიმიტი უნდა იყოს 0-ზე მეტი.",
       errThreshold: "დადასტურების ზღვარი არასწორია.",
+      errPerTxOverBudget: "ერთჯერადი ლიმიტი სრულ ბიუჯეტზე მეტი ვერ იქნება.",
+      defaultIntent: "ლეპტოპი პროგრამირებისთვის (i7, 16GB, 1TB) და ლეპტოპის ჩანთა 2000 ₾-მდე",
+      errThresholdOverPerTx: "დადასტურების ზღვარი ერთჯერად ლიმიტზე მეტი ვერ იქნება, თორემ დადასტურება არასდროს მოითხოვება.",
       errExpiry: "ვადის თარიღი მომავალში უნდა იყოს.",
       errSelection: "აირჩიე მინიმუმ ერთი კატეგორია და ერთი მაღაზია.",
     },
@@ -988,6 +994,9 @@ export const STRINGS: Record<Lang, Strings> = {
       errBudget: "Total budget must be greater than 0.",
       errPerTx: "Per-order limit must be greater than 0.",
       errThreshold: "Invalid approval threshold.",
+      errPerTxOverBudget: "The per-order limit can't be above the total budget.",
+      defaultIntent: "Programming laptop (i7, 16GB, 1TB) and laptop bag up to 2000 ₾",
+      errThresholdOverPerTx: "The approval threshold can't be above the per-order limit, or approval would never be asked for.",
       errExpiry: "Expiry must be in the future.",
       errSelection: "Select at least one category and one shop.",
     },
