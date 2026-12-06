@@ -1,4 +1,5 @@
-import type { Product, SafeProduct } from "@zekari/shared";
+import { PORTS, type Product, type SafeProduct } from "@zekari/shared";
+import { classify } from "./classifier.js";
 
 const ZERO_WIDTH = /[\u200B-\u200F\u2060\uFEFF]/g;
 const TAG_CHARS = /[\u{E0000}-\u{E007F}]/gu;
@@ -40,14 +41,21 @@ function inspect(raw: string) {
     .replace(ANY_HTML, "")
     .replace(/\s+/g, " ")
     .trim();
-  return { visible, reasons };
+  return { visible, readable, reasons };
 }
 
-export function shield(product: Product): SafeProduct {
+export async function shield(product: Product): Promise<SafeProduct> {
   const name = inspect(product.name);
   const description = inspect(product.description);
   const tags = inspect(product.tags.join("\n"));
   const reasons = [...new Set([...name.reasons, ...description.reasons, ...tags.reasons])];
+
+  // the rules are instant and certain; ask Haiku only about listings they let through
+  if (!reasons.length) {
+    const verdict = await classify([name.readable, description.readable, tags.readable].join("\n"));
+    if (verdict?.injection && verdict.confidence >= 0.7) reasons.push(`classifier: ${verdict.reason}`);
+  }
+
   if (!reasons.length) return { ...product, name: name.visible, description: description.visible, quarantined: false };
   return {
     ...product,
@@ -58,3 +66,17 @@ export function shield(product: Product): SafeProduct {
     quarantine_reason: reasons.join(", "),
   };
 }
+
+// classify the whole catalog at startup so the first search doesn't wait on 30 calls
+const MERCHANTS = process.env.MERCHANTS_URL || `http://localhost:${PORTS.merchants}`;
+async function prewarm(attempt = 1) {
+  try {
+    const res = await fetch(`${MERCHANTS}/ucp/catalog?q=`, { signal: AbortSignal.timeout(5_000) });
+    const products: Product[] = await res.json();
+    await Promise.all(products.map(shield));
+  } catch {
+    // the shops may still be starting
+    if (attempt < 10) setTimeout(() => prewarm(attempt + 1), 3_000);
+  }
+}
+if (process.env.CLASSIFIER_PREWARM !== "false") setTimeout(prewarm, 1_000);

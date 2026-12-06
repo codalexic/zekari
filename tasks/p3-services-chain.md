@@ -32,7 +32,7 @@ These need Alex's `Vault` + `state.ts` (A1/A2, first hour):
 - [ ] #35 **C5** `scripts/setup-devnet.ts`: keypairs, airdrop, mGEL mint (2 decimals), merchant ATAs, prints `.env` lines. _(needs #34; blocks #10, #36)_
 - [ ] #36 **C6 with Alex:** hand him the program ID + IDL, pair on `chain/solana.ts`. _(needs #34, #35)_
 - [ ] #37 **E2** on real chain, `/ucp/orders/:id/confirm` reads the Escrow PDA directly. _(needs #28, #34)_
-- [ ] #38 **A8** Haiku classifier + async `shield()` in `firewall.ts`: cache, pre-warm, 4 s timeout, regex fallback. _(needs #4)_
+- [x] #38 **A8** Haiku classifier + async `shield()` in `firewall.ts`: cache, pre-warm, 4 s timeout, regex fallback. _(needs #4)_
 - [ ] #39 **D2 (vision)** Sonnet vision verdict, auto-refund rule, dispute otherwise. _(needs #32; blocks #21, #40, #41)_
 - [ ] #40 **E1** your failure paths: merchant never ships → refund after the deadline; low-confidence photo → dispute. _(needs #30, #39)_
 
