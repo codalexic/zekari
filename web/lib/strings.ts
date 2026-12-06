@@ -78,6 +78,29 @@ export type Strings = {
     revoking: string;
     revoke: string;
   };
+  workspace: {
+    mandate: string;
+    gate: string;
+    inspector: string;
+    receipts: string;
+    passRequest: string;
+    checking: string;
+    pause: string;
+    resume: string;
+    paused: string;
+    pauseHint: string;
+    proof: string;
+    viewProof: string;
+    auditHistory: string;
+    chooseDecision: string;
+    editMandate: string;
+    cancelEdit: string;
+    editHint: string;
+    rules: Record<"budget" | "category" | "shop" | "time", string>;
+    rulePassed: string;
+    ruleFailed: string;
+    ruleAwaiting: string;
+  };
   leftPanel: {
     gatewayErrorPrefix: string;
     retry: string;
@@ -296,6 +319,10 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     tools: {
       get_mandate: "მანდატის შემოწმება",
+      create_mandate: "მანდატზე ხელმოწერა",
+      revoke_mandate: "მანდატის გაუქმება",
+      approval_decision: "დადასტურების პასუხი",
+      approval_expired: "დადასტურების ვადა გავიდა",
       search_products: "მაღაზიებში ძებნა",
       get_product: "პროდუქტის დეტალები",
       checkout: "კალათის შექმნა (402)",
@@ -311,9 +338,9 @@ export const STRINGS: Record<Lang, Strings> = {
       arbiter: "არბიტრი",
     },
     decisions: {
-      allow: "დაშვებულია",
-      block: "დაბლოკილია",
-      approval: "დადასტურება",
+      allow: "დამტკიცდა",
+      block: "დაიბლოკა",
+      approval: "ელოდება დადასტურებას",
       info: "ინფო",
     },
     blocks: {
@@ -409,6 +436,29 @@ export const STRINGS: Record<Lang, Strings> = {
       revoking: "უქმდება...",
       revoke: "მანდატის გაუქმება (Revoke)",
     },
+    workspace: {
+      mandate: "მანდატი",
+      gate: "კარი",
+      inspector: "გადახდის დეტალები",
+      receipts: "ქვითრები",
+      passRequest: "გავლის მოთხოვნა",
+      checking: "კართან მოწმდება…",
+      pause: "აგენტის შეჩერება",
+      resume: "აგენტის გაგრძელება",
+      paused: "აგენტი შეჩერებულია",
+      pauseHint: "ამ ჩანართში ახალი მოთხოვნები შეჩერებულია.",
+      proof: "მტკიცებულება",
+      viewProof: "Solana-ზე ნახვა",
+      auditHistory: "შემოწმებების ისტორია",
+      chooseDecision: "გადახდის დეტალების სანახავად აირჩიე გადაწყვეტილება.",
+      editMandate: "მანდატის შეცვლა",
+      cancelEdit: "გაუქმება",
+      editHint: "ხელმოწერით შეიქმნება ახალი მანდატი ახალი ბიუჯეტით.",
+      rules: { budget: "ბიუჯეტი", category: "კატეგორია", shop: "მაღაზია", time: "ვადა" },
+      rulePassed: "გაიარა",
+      ruleFailed: "ვერ გაიარა",
+      ruleAwaiting: "ელოდება დადასტურებას",
+    },
     leftPanel: {
       gatewayErrorPrefix: "gateway-თან კავშირი ვერ მოხერხდა:",
       retry: "ხელახლა ცდა",
@@ -437,7 +487,7 @@ export const STRINGS: Record<Lang, Strings> = {
       emptyWithMandate:
         "აგენტი შეადარებს TechHub-სა და Saxli-ს, შეამოწმებს ლიმიტებს და საჭიროებისას მოგთხოვს დადასტურებას.",
       emptyNoMandate:
-        "ჯერ მარცხენა პანელში მოაწერე ხელი მანდატს, შემდეგ მისწერე აგენტს სასურველი ნივთი.",
+        "მოაწერე ხელი მანდატს, შემდეგ მისწერე აგენტს, რისი ყიდვა გსურს.",
       quickPrompts: [
         "მჭირდება ლეპტოპი პროგრამირებისთვის, i7, 16GB, 1TB, და ლეპტოპის ჩანთა.",
         "ზამთრის ქურთუკიც მინდა",
@@ -447,7 +497,7 @@ export const STRINGS: Record<Lang, Strings> = {
       tbcRecovery: "ბიუჯეტი ავტომატურად დაბრუნდა — აგენტი ალტერნატიულ მაღაზიას სცდის.",
       stoppedNotice: "პასუხი მომხმარებლის მიერ შეჩერდა.",
       retry: "ხელახლა ცდა",
-      noMandateHint: "რჩევა: მანდატი ჯერ არ არის გააქტიურებული — შექმენი მარცხენა პანელში.",
+      noMandateHint: "აგენტის ხარჯვის ლიმიტების დასადგენად ხელი მოაწერე მანდატს.",
       placeholder: "მაგ: მჭირდება ლეპტოპი პროგრამირებისთვის, i7, 16GB, 1TB...",
       stop: "შეჩერება",
       send: "გაგზავნა",
@@ -636,6 +686,10 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     tools: {
       get_mandate: "Check mandate",
+      create_mandate: "Mandate signature",
+      revoke_mandate: "Mandate revocation",
+      approval_decision: "Approval response",
+      approval_expired: "Approval expired",
       search_products: "Search shops",
       get_product: "Product details",
       checkout: "Checkout (402)",
@@ -651,9 +705,9 @@ export const STRINGS: Record<Lang, Strings> = {
       arbiter: "Arbiter",
     },
     decisions: {
-      allow: "Allow",
-      block: "Block",
-      approval: "Approval",
+      allow: "Approved",
+      block: "Blocked",
+      approval: "Needs your OK",
       info: "Info",
     },
     blocks: {
@@ -749,6 +803,29 @@ export const STRINGS: Record<Lang, Strings> = {
       revoking: "Revoking...",
       revoke: "Revoke mandate",
     },
+    workspace: {
+      mandate: "Mandate",
+      gate: "Gate",
+      inspector: "Inspector",
+      receipts: "Receipts",
+      passRequest: "Pass request",
+      checking: "Checking the gate…",
+      pause: "Pause agent",
+      resume: "Resume agent",
+      paused: "Agent paused",
+      pauseHint: "New agent requests are paused in this tab.",
+      proof: "Proof",
+      viewProof: "View on Solana",
+      auditHistory: "Audit history",
+      chooseDecision: "Select a gate decision to see its details.",
+      editMandate: "Edit mandate",
+      cancelEdit: "Cancel",
+      editHint: "Signing creates a new mandate with a fresh budget.",
+      rules: { budget: "Budget", category: "Category", shop: "Store", time: "Time window" },
+      rulePassed: "Passed",
+      ruleFailed: "Failed",
+      ruleAwaiting: "Needs your OK",
+    },
     leftPanel: {
       gatewayErrorPrefix: "Could not reach gateway:",
       retry: "Retry",
@@ -777,17 +854,17 @@ export const STRINGS: Record<Lang, Strings> = {
       emptyWithMandate:
         "The agent compares TechHub and Saxli, respects your limits, and asks for approval above threshold.",
       emptyNoMandate:
-        "Sign a mandate on the left first, then ask the agent to shop for you.",
+        "Sign a mandate, then ask the agent to shop for you.",
       quickPrompts: [
-        "მჭირდება ლეპტოპი პროგრამირებისთვის, i7, 16GB, 1TB, და ლეპტოპის ჩანთა.",
-        "ზამთრის ქურთუკიც მინდა",
+        "I need a programming laptop with an i7, 16 GB RAM, 1 TB storage and a laptop bag.",
+        "I’d also like a winter jacket.",
       ],
       thinking: "Agent is thinking and checking mandate...",
       cancelled: "Stopped",
       tbcRecovery: "Budget restored automatically — agent will try the other shop.",
       stoppedNotice: "Stopped by user.",
       retry: "Retry",
-      noMandateHint: "Tip: no active mandate yet — create one in the left panel.",
+      noMandateHint: "Sign a mandate to set your agent’s spending limits.",
       placeholder: "e.g. I need a programming laptop, i7, 16GB, 1TB, and a bag...",
       stop: "Stop",
       send: "Send",

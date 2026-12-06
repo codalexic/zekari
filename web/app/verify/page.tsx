@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { AuditEntry } from "@zekari/shared";
+import { StatusChip } from "@/components/StatusChip";
 import { GATEWAY_URL } from "@/lib/api";
 import { explorerTxUrl, formatTime, isRealSolanaTx } from "@/lib/format";
 
@@ -17,13 +18,6 @@ async function verifyOrder(orderId: string): Promise<Verify> {
   if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
   return body as Verify;
 }
-
-const DECISION_STYLE: Record<AuditEntry["decision"], string> = {
-  allow: "bg-lime text-ink",
-  block: "bg-danger text-white",
-  approval: "bg-warning text-ink",
-  info: "bg-ink/10 text-ink/70",
-};
 
 export default function VerifyPage() {
   const [orderId, setOrderId] = useState("");
@@ -56,11 +50,11 @@ export default function VerifyPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
-      <Link href="/" className="text-sm text-ink/55 hover:text-ink">
+      <Link href="/" className="text-sm text-muted hover:text-ink">
         ← უკან აგენტთან
       </Link>
       <h1 className="mt-3 font-display text-3xl font-bold tracking-tight">შეკვეთის გადამოწმება</h1>
-      <p className="mt-2 max-w-2xl text-sm text-ink/65">
+      <p className="mt-2 max-w-2xl text-sm text-secondary">
         Gateway თავიდან ითვლის აუდიტის ჯაჭვის ყველა hash-ს და ადარებს ბლოკჩეინზე ჩაწერილ Memo-ებს. თუ რომელიმე
         ჩანაწერი შეცვლილია, აქ გამოჩნდება.
       </p>
@@ -76,11 +70,11 @@ export default function VerifyPage() {
           value={orderId}
           onChange={(e) => setOrderId(e.target.value)}
           placeholder="შეკვეთის ნომერი"
-          className="w-72 rounded-xl border border-ink/20 bg-white px-3 py-2 font-mono text-sm outline-none focus:border-ink"
+          className="min-w-0 max-w-72 flex-1 rounded-md border border-line-strong bg-recess px-3 py-2 font-mono text-sm focus:border-ink"
         />
         <button
           disabled={busy || !orderId.trim()}
-          className="rounded-xl bg-ink px-5 py-2 font-semibold text-lime transition hover:bg-ink/85 disabled:opacity-50"
+          className="rounded-md bg-ink px-5 py-2 font-semibold text-inverse transition hover:bg-ink/85 disabled:opacity-50"
         >
           {busy ? "მოწმდება…" : "გადამოწმება"}
         </button>
@@ -90,23 +84,23 @@ export default function VerifyPage() {
       {result && (
         <>
           <div
-            className={`mt-6 rounded-2xl border p-5 shadow-sm ${
-              result.ok ? "border-lime-strong bg-lime/40" : "border-danger/40 bg-danger/10"
+            className={`mt-6 rounded-2xl border p-5 ${
+              result.ok ? "border-approved bg-recess/40" : "border-danger/40 bg-danger/10"
             }`}
           >
             <div className="font-display text-2xl font-bold">
               {result.ok ? "✓ დადასტურებულია" : `✗ ჯაჭვი გაწყვეტილია ჩანაწერზე #${result.broken_at}`}
             </div>
-            <div className="mt-1 text-sm text-ink/65">
+            <div className="mt-1 text-sm text-secondary">
               {result.ok
                 ? `ამ შეკვეთის ${result.rows.length} ჩანაწერი ხელუხლებელია.`
                 : "ამ ჩანაწერიდან მოყოლებული აუდიტის ჟურნალი შეცვლილია ან ბლოკჩეინს არ ემთხვევა."}
             </div>
           </div>
 
-          <div className="mt-6 overflow-x-auto rounded-2xl border border-ink/15 bg-white shadow-sm">
+          <div className="mt-6 overflow-x-auto rounded-2xl border border-ink/15 bg-surface">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-ink/10 text-xs uppercase tracking-wide text-ink/50">
+              <thead className="border-b border-ink/10 text-xs text-muted">
                 <tr>
                   <th className="px-4 py-3 font-medium">#</th>
                   <th className="px-4 py-3 font-medium">დრო</th>
@@ -121,15 +115,13 @@ export default function VerifyPage() {
                     key={r.seq}
                     className={`border-b border-ink/5 last:border-0 ${r.seq === result.broken_at ? "bg-danger/10" : ""}`}
                   >
-                    <td className="px-4 py-2.5 font-mono text-xs text-ink/55">{r.seq}</td>
-                    <td className="px-4 py-2.5 font-mono text-xs text-ink/55">{formatTime(r.ts)}</td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-muted">{r.seq}</td>
+                    <td className="px-4 py-2.5 font-mono text-xs text-muted">{formatTime(r.ts)}</td>
                     <td className="px-4 py-2.5">
-                      <span className={`mr-2 rounded px-1.5 py-0.5 text-[10px] font-semibold ${DECISION_STYLE[r.decision]}`}>
-                        {r.decision}
-                      </span>
+                      <span className="mr-2"><StatusChip decision={r.decision} /></span>
                       {r.action}
                     </td>
-                    <td className="max-w-xs truncate px-4 py-2.5 text-xs text-ink/65" title={r.reason ?? ""}>
+                    <td className="max-w-xs truncate px-4 py-2.5 text-xs text-secondary" title={r.reason ?? ""}>
                       {r.reason ?? "—"}
                     </td>
                     <td className="px-4 py-2.5 text-xs">
