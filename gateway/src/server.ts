@@ -11,6 +11,8 @@ import { demoRoutes } from "./routes/demo.js";
 import { refundRoutes } from "./routes/refunds.js";
 import { approvalRoutes } from "./routes/approvals.js";
 import { verifyRoutes } from "./routes/verify.js";
+import { disputeRoutes } from "./routes/disputes.js";
+import "./noship.js"; // refunds orders that never ship
 
 const app = express();
 app.use(express.json({ limit: "10mb" })); // refund photos come in as base64
@@ -36,6 +38,7 @@ app.use(refundRoutes);
 app.use(approvalRoutes);
 app.use(redteamRoutes);
 app.use(verifyRoutes);
+app.use(disputeRoutes);
 
 app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   res.status(err instanceof ZodError ? 400 : err.status ?? 500).json({ error: err.message });

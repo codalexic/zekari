@@ -316,3 +316,61 @@ fn rail_record_and_void() {
     assert_eq!(t.mandate_state().spent, 0);
     fails_with(t.arbiter_action(5, ix::VoidRailSpend { _order_id: 5 }.data()), "WrongState");
 }
+
+impl T {
+    fn open_dispute(&mut self, order_id: u64) -> Result<(), String> {
+        self.arbiter_action(order_id, ix::OpenDispute { _order_id: order_id }.data())
+    }
+
+    fn resolve_release(&mut self, order_id: u64) -> Result<(), String> {
+        let escrow = self.escrow(order_id);
+        let accounts = acc::ResolveRelease {
+            arbiter: self.arbiter.pubkey(),
+            mandate: self.mandate,
+            escrow,
+            escrow_token: get_associated_token_address(&escrow, &self.mint),
+            merchant_token: self.merchant_token,
+            mint: self.mint,
+            token_program: TOKEN_ID,
+        };
+        let arbiter = self.arbiter.insecure_clone();
+        self.send(accounts.to_account_metas(None), ix::ResolveRelease { order_id }.data(), &[&arbiter])
+    }
+}
+
+#[test]
+fn dispute_freezes_then_refund() {
+    let mut t = setup();
+    t.pay(1, 12_000).unwrap();
+    fails_with(t.open_dispute(1), "WrongState"); // not delivered
+    t.confirm(1).unwrap();
+    t.open_dispute(1).unwrap();
+    assert!(t.escrow_state(1).state == EscrowState::Disputed);
+
+    t.warp(REFUND_WINDOW + 60);
+    fails_with(t.release(1), "WrongState"); // nobody can sneak the money out
+    t.refund(1).unwrap(); // the human decides late, still works
+    assert_eq!(t.balance(t.vault), DEPOSIT);
+    assert_eq!(t.mandate_state().spent, 0);
+}
+
+#[test]
+fn dispute_resolved_for_the_shop() {
+    let mut t = setup();
+    t.pay(1, 12_000).unwrap();
+    t.confirm(1).unwrap();
+    fails_with(t.resolve_release(1), "WrongState"); // only disputed orders
+    t.open_dispute(1).unwrap();
+    t.resolve_release(1).unwrap();
+    assert_eq!(t.balance(t.merchant_token), 12_000);
+    assert!(t.escrow_state(1).state == EscrowState::Released);
+}
+
+#[test]
+fn dispute_too_late() {
+    let mut t = setup();
+    t.pay(1, 12_000).unwrap();
+    t.confirm(1).unwrap();
+    t.warp(REFUND_WINDOW + 1);
+    fails_with(t.open_dispute(1), "WindowClosed");
+}

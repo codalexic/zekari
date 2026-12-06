@@ -18,5 +18,6 @@ export const SHOP_KEYS: Record<Shop, string> = {
 // demo refund window, same as the program's REFUND_WINDOW
 export const REFUND_WINDOW_S = 120;
 // paid but never shipped: the arbiter can refund after this, same as the program's SHIP_DEADLINE
-export const SHIP_DEADLINE_S = 600;
+// MOCK: SHIP_DEADLINE_SEC shortens it on the mock chain for the demo; devnet always uses the program's 600
+export const SHIP_DEADLINE_S = process.env.MOCK_CHAIN === "false" ? 600 : Number(process.env.SHIP_DEADLINE_SEC || 600);
 

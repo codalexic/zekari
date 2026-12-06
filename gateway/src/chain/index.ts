@@ -24,6 +24,10 @@ export interface Vault {
   confirmDelivery(order_id: string): Promise<{ tx: string }>;
   refund(order_id: string, memo: string): Promise<{ tx: string }>;
   release(order_id: string): Promise<{ tx: string }>;
+  // inside the refund window: freeze the escrow until a human decides
+  openDispute(order_id: string): Promise<{ tx: string }>;
+  // the human sided with the shop; refund() covers the other side
+  resolveRelease(order_id: string): Promise<{ tx: string }>;
   revoke(): Promise<{ tx: string }>;
   getEscrow(order_id: string): Promise<{ state: EscrowState; amount: number } | null>;
   // the Memo text of a tx we sent, or null (mock sigs have none)

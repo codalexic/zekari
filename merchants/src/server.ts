@@ -7,6 +7,7 @@ import { checkoutRoutes } from "./routes/checkout.js";
 import { mcpRoutes } from "./routes/mcp.js";
 import { orderRoutes } from "./routes/orders.js";
 import { demoRoutes } from "./routes/demo.js";
+import { merchantRoutes } from "./routes/merchant.js";
 
 const app = express();
 app.use(express.json());
@@ -27,6 +28,7 @@ app.use("/ucp", catalogRoutes);
 app.use("/ucp", checkoutRoutes);
 app.use("/ucp", orderRoutes);
 app.use(demoRoutes);
+app.use(merchantRoutes);
 app.use(mcpRoutes);
 
 app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

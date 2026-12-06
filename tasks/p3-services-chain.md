@@ -34,12 +34,12 @@ These need Alex's `Vault` + `state.ts` (A1/A2, first hour):
 - [x] #37 **E2** on real chain, `/ucp/orders/:id/confirm` reads the Escrow PDA directly. _(needs #28, #34)_
 - [x] #38 **A8** Haiku classifier + async `shield()` in `firewall.ts`: cache, pre-warm, 4 s timeout, regex fallback. _(needs #4)_
 - [x] #39 **D2 (vision)** Sonnet vision verdict, auto-refund rule, dispute otherwise. _(needs #32; blocks #21, #40, #41)_
-- [ ] #40 **E1** your failure paths: merchant never ships → refund after the deadline; low-confidence photo → dispute. _(needs #30, #39)_
+- [x] #40 **E1** your failure paths: merchant never ships → refund after the deadline; low-confidence photo → dispute. _(needs #30, #39)_
 
 ## Gate 3: depth
 
-- [ ] #41 **W4** `routes/disputes.ts`: list disputes with photo, order, audit rows and verdict; `POST /disputes/:id/decision { refund | release }` signs on-chain. _(needs #39; blocks #27)_
-- [ ] #42 **W5** merchant dashboard: `GET /merchant/:shop/orders` in merchants + a simple page; CSV catalog upload that becomes searchable through MCP. _(needs #28)_
+- [x] #41 **W4** `routes/disputes.ts`: list disputes with photo, order, audit rows and verdict; `POST /disputes/:id/decision { refund | release }` signs on-chain. _(needs #39; blocks #27)_
+- [x] #42 **W5** merchant dashboard: `GET /merchant/:shop/orders` in merchants + a simple page; CSV catalog upload that becomes searchable through MCP. _(needs #28)_
 - [ ] #43 **W6** `scripts/eval.ts`: 20 user requests against the live agent route; success rate, tool calls, latency, cost; table into README. _(needs #17)_
 
 ## You provide

@@ -8,6 +8,7 @@ import { pay } from "../pay.js";
 import { checkout } from "../tools.js";
 import { clearReleaseTimers } from "./webhooks.js";
 import { disputes } from "./refunds.js";
+import { clearNoShip } from "../noship.js";
 
 const MERCHANTS = process.env.MERCHANTS_URL || `http://localhost:${PORTS.merchants}`;
 
@@ -46,6 +47,7 @@ demoRoutes.post("/demo/reset", async (_req, res) => {
   if (process.env.MOCK_CHAIN !== "false") resetMockChain();
   clearReleaseTimers();
   disputes.clear();
+  clearNoShip();
   await toMerchants("/demo/reset");
   audit({ actor: "human", action: "demo_reset", decision: "info" });
   res.json(settings);
@@ -66,7 +68,7 @@ demoRoutes.post("/demo/hijack", async (req, res) => {
   res.json(await pay({ order_id, pay_to: ATTACKER_WALLET }));
 });
 
-// the shop takes the money and never ships; the refund after the deadline comes with #40
+// the shop takes the money and never ships; noship.ts refunds it after the ship deadline
 demoRoutes.post("/demo/no-ship", async (req, res) => {
   const { order_id } = z.object({ order_id: z.string() }).parse(req.body);
   await toMerchants(`/demo/courier/${encodeURIComponent(order_id)}/cancel`);

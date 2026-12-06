@@ -14,7 +14,15 @@ export const refundRoutes = Router();
 const AUTO_REFUND_CAP = Number(process.env.AUTO_REFUND_CAP || 200_000);
 const MIN_CONFIDENCE = 0.85;
 
-export type Dispute = { order_id: string; reason: string; verdict: RefundVerdict | null; photo_base64?: string; media_type?: string; created_at: string };
+export type Dispute = {
+  order_id: string;
+  reason: string;
+  verdict: RefundVerdict | null;
+  photo_base64?: string;
+  media_type?: string;
+  frozen: boolean; // the escrow is Disputed on-chain, so nothing moves until a human decides
+  created_at: string;
+};
 // order_id → why a human has to look at it; #41 lists and decides these
 export const disputes = new Map<string, Dispute>();
 
@@ -23,9 +31,19 @@ const Body = z.union([
   z.object({ order_id: z.string(), photo_base64: z.string().min(1), media_type: z.enum(["image/jpeg", "image/png", "image/webp"]) }),
 ]);
 
-function dispute(order: Order, reason: string, extra: Partial<Dispute> = {}) {
+// inside the window a solana escrow gets frozen on-chain; after it, or on TBC, the dispute lives only here
+async function dispute(order: Order, reason: string, extra: Partial<Dispute> = {}, inWindow = true) {
+  let frozen = false;
+  if (inWindow && order.rail === "solana-escrow") {
+    try {
+      await vault.openDispute(order.order_id);
+      frozen = true;
+    } catch (err) {
+      audit({ actor: "arbiter", action: "open_dispute", decision: "info", order_id: order.order_id, reason: `not frozen on-chain: ${toBlock(err).reason}` });
+    }
+  }
   order.status = "disputed";
-  disputes.set(order.order_id, { order_id: order.order_id, reason, verdict: null, created_at: new Date().toISOString(), ...extra });
+  disputes.set(order.order_id, { order_id: order.order_id, reason, verdict: null, frozen, created_at: new Date().toISOString(), ...extra });
 }
 
 // money back: solana escrow → vault, or TBC refund + budget back on-chain
@@ -67,7 +85,7 @@ refundRoutes.post("/refunds", async (req, res) => {
 
   // too late for an automatic refund: a human looks at it
   if (Date.now() - Date.parse(order.delivered_at!) > REFUND_WINDOW_S * 1000) {
-    dispute(order, "refund window closed", photo);
+    await dispute(order, "refund window closed", photo, false);
     audit({ actor: "arbiter", action: "refund", decision: "block", order_id, reason: "WindowClosed: sent to dispute" });
     res.json({ order_id, status: order.status });
     return;
@@ -80,7 +98,7 @@ refundRoutes.post("/refunds", async (req, res) => {
     const judged = await judgePhoto(body.photo_base64, body.media_type, item);
     const input = { photo_sha256: createHash("sha256").update(body.photo_base64).digest("hex") };
     if (!judged.verdict) {
-      dispute(order, judged.error, photo);
+      await dispute(order, judged.error, photo);
       audit({ actor: "arbiter", action: "refund", decision: "block", order_id, reason: `disputed: ${judged.error}`, input });
       res.json({ order_id, status: order.status, verdict: null });
       return;
@@ -90,7 +108,7 @@ refundRoutes.post("/refunds", async (req, res) => {
     const auto = verdict.damaged && verdict.confidence >= MIN_CONFIDENCE && order.total <= AUTO_REFUND_CAP;
     if (!auto) {
       const reason = !verdict.damaged ? "no damage seen" : verdict.confidence < MIN_CONFIDENCE ? "not sure enough" : "over the auto-refund cap";
-      dispute(order, reason, { ...photo, verdict });
+      await dispute(order, reason, { ...photo, verdict });
       audit({ actor: "arbiter", action: "refund", decision: "block", order_id, reason: `disputed (${reason}): ${tag}`, input });
       res.json({ order_id, status: order.status, verdict });
       return;

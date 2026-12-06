@@ -7,6 +7,7 @@
     "dev": "pnpm -r --parallel dev",
     "typecheck": "pnpm -r typecheck",
     "smoke": "pnpm --dir gateway exec tsx ../scripts/smoke.ts",
-    "setup:devnet": "pnpm --dir gateway exec tsx ../scripts/setup-devnet.mts"
+    "setup:devnet": "pnpm --dir gateway exec tsx ../scripts/setup-devnet.mts",
+    "eval": "pnpm --dir gateway exec tsx ../scripts/eval.mts"
   }
 }

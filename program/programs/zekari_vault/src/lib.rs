@@ -120,6 +120,7 @@ pub mod zekari_vault {
         match escrow.state {
             EscrowState::Delivered => require!(now - escrow.delivered_at <= REFUND_WINDOW, VaultError::WindowClosed),
             EscrowState::Funded => require!(now - escrow.funded_at > SHIP_DEADLINE, VaultError::WindowClosed),
+            EscrowState::Disputed => {} // the arbiter froze it inside the window, so no clock now
             _ => return err!(VaultError::WrongState),
         }
 
@@ -143,24 +144,47 @@ pub mod zekari_vault {
         let escrow = &ctx.accounts.escrow;
         require!(escrow.state == EscrowState::Delivered, VaultError::WrongState);
         require!(Clock::get()?.unix_timestamp - escrow.delivered_at > REFUND_WINDOW, VaultError::WindowClosed);
+        pay_merchant(&mut ctx.accounts.escrow, &ctx.accounts.escrow_token, &ctx.accounts.merchant_token, ctx.accounts.mandate.key(), order_id)
+    }
 
-        let order = order_id.to_le_bytes();
-        let mandate_key = ctx.accounts.mandate.key();
-        let seeds: &[&[u8]] = &[b"escrow", mandate_key.as_ref(), &order, &[escrow.bump]];
-        let accounts = Transfer {
-            from: ctx.accounts.escrow_token.to_account_info(),
-            to: ctx.accounts.merchant_token.to_account_info(),
-            authority: ctx.accounts.escrow.to_account_info(),
-        };
-        token::transfer(CpiContext::new_with_signer(Token::id(), accounts, &[seeds]), escrow.amount)?;
-        ctx.accounts.escrow.state = EscrowState::Released;
+    // the buyer complained in time: freeze the escrow until a human decides
+    pub fn open_dispute(ctx: Context<ArbiterAction>, _order_id: u64) -> Result<()> {
+        let escrow = &mut ctx.accounts.escrow;
+        require!(escrow.state == EscrowState::Delivered, VaultError::WrongState);
+        require!(Clock::get()?.unix_timestamp - escrow.delivered_at <= REFUND_WINDOW, VaultError::WindowClosed);
+        escrow.state = EscrowState::Disputed;
         Ok(())
+    }
+
+    // the human sided with the shop
+    pub fn resolve_release(ctx: Context<ResolveRelease>, order_id: u64) -> Result<()> {
+        require!(ctx.accounts.escrow.state == EscrowState::Disputed, VaultError::WrongState);
+        pay_merchant(&mut ctx.accounts.escrow, &ctx.accounts.escrow_token, &ctx.accounts.merchant_token, ctx.accounts.mandate.key(), order_id)
     }
 
     pub fn revoke(ctx: Context<Revoke>) -> Result<()> {
         ctx.accounts.mandate.revoked = true;
         Ok(())
     }
+}
+
+fn pay_merchant<'info>(
+    escrow: &mut Account<'info, Escrow>,
+    escrow_token: &Account<'info, TokenAccount>,
+    merchant_token: &Account<'info, TokenAccount>,
+    mandate_key: Pubkey,
+    order_id: u64,
+) -> Result<()> {
+    let order = order_id.to_le_bytes();
+    let seeds: &[&[u8]] = &[b"escrow", mandate_key.as_ref(), &order, &[escrow.bump]];
+    let accounts = Transfer {
+        from: escrow_token.to_account_info(),
+        to: merchant_token.to_account_info(),
+        authority: escrow.to_account_info(),
+    };
+    token::transfer(CpiContext::new_with_signer(Token::id(), accounts, &[seeds]), escrow.amount)?;
+    escrow.state = EscrowState::Released;
+    Ok(())
 }
 
 // same order as gateway/src/chain/mock.ts, so mock and devnet fail the same way
@@ -231,6 +255,7 @@ pub enum EscrowState {
     Released,
     RailRecorded,
     RailVoided,
+    Disputed, // last, so the older states keep their numbers
 }
 
 #[derive(Accounts)]
@@ -318,6 +343,22 @@ pub struct Refund<'info> {
 #[instruction(order_id: u64)]
 pub struct Release<'info> {
     #[account(has_one = mint)]
+    pub mandate: Account<'info, Mandate>,
+    #[account(mut, seeds = [b"escrow", mandate.key().as_ref(), &order_id.to_le_bytes()], bump = escrow.bump)]
+    pub escrow: Account<'info, Escrow>,
+    #[account(mut, associated_token::mint = mint, associated_token::authority = escrow)]
+    pub escrow_token: Account<'info, TokenAccount>,
+    #[account(mut, token::mint = mint, constraint = merchant_token.owner == escrow.merchant @ VaultError::MerchantNotAllowed)]
+    pub merchant_token: Account<'info, TokenAccount>,
+    pub mint: Account<'info, Mint>,
+    pub token_program: Program<'info, Token>,
+}
+
+#[derive(Accounts)]
+#[instruction(order_id: u64)]
+pub struct ResolveRelease<'info> {
+    pub arbiter: Signer<'info>,
+    #[account(has_one = arbiter, has_one = mint)]
     pub mandate: Account<'info, Mandate>,
     #[account(mut, seeds = [b"escrow", mandate.key().as_ref(), &order_id.to_le_bytes()], bump = escrow.bump)]
     pub escrow: Account<'info, Escrow>,

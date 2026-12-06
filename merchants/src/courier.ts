@@ -4,7 +4,13 @@ export type CourierEvent = "shipped" | "delivered";
 
 const timers = new Map<string, NodeJS.Timeout[]>();
 
-const send = (order_id: string, event: CourierEvent) => notify("/webhooks/courier", { order_id, event });
+// last thing the courier did per order, for the merchant dashboard
+export const courierState = new Map<string, CourierEvent | "cancelled">();
+
+const send = (order_id: string, event: CourierEvent) => {
+  courierState.set(order_id, event);
+  return notify("/webhooks/courier", { order_id, event });
+};
 
 // MOCK: no real courier; COURIER_AUTO ships after 8 s and delivers after 16 s, or the demo panel triggers it
 export function start(order_id: string) {
@@ -33,5 +39,7 @@ export function cancel(order_id?: string) {
     if (order_id && id !== order_id) continue;
     t.forEach(clearTimeout);
     timers.delete(id);
+    if (order_id) courierState.set(id, "cancelled");
   }
+  if (!order_id) courierState.clear();
 }

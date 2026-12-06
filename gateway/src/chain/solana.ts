@@ -31,7 +31,7 @@ const PROGRAM_ERRORS: ProgramError[] = [
   "MandateExpired", "Revoked", "WrongState", "WindowClosed",
 ];
 const STATES: Record<string, EscrowState> = {
-  funded: "Funded", delivered: "Delivered", refunded: "Refunded", released: "Released", railRecorded: "RailRecorded", railVoided: "RailVoided",
+  funded: "Funded", delivered: "Delivered", refunded: "Refunded", released: "Released", railRecorded: "RailRecorded", railVoided: "RailVoided", disputed: "Disputed",
 };
 
 function env(name: string): string {
@@ -155,7 +155,7 @@ export function createSolanaVault(): Vault {
       .instruction();
   }
 
-  async function arbiterAction(kind: "confirmDelivery" | "voidRailSpend", order_id: string) {
+  async function arbiterAction(kind: "confirmDelivery" | "voidRailSpend" | "openDispute", order_id: string) {
     const mandate = await mandatePdaOrThrow();
     const ix = await program.methods[kind](u64(order_id))
       .accountsStrict({ arbiter: arbiter.publicKey, mandate, escrow: escrowPda(mandate, order_id) })
@@ -283,6 +283,21 @@ export function createSolanaVault(): Vault {
       const ix = await program.methods
         .release(u64(order_id))
         .accountsStrict({ mandate, escrow, escrowToken: ata(escrow), merchantToken, mint, tokenProgram: TOKEN_PROGRAM_ID })
+        .instruction();
+      return { tx: await send([create, ix], [arbiter]) };
+    },
+
+    openDispute: (order_id) => arbiterAction("openDispute", order_id),
+
+    async resolveRelease(order_id) {
+      const mandate = await mandatePdaOrThrow();
+      const escrow = escrowPda(mandate, order_id);
+      const e = await program.account.escrow.fetch(escrow);
+      const merchantToken = ata(e.merchant);
+      const create = createAssociatedTokenAccountIdempotentInstruction(arbiter.publicKey, merchantToken, e.merchant, mint);
+      const ix = await program.methods
+        .resolveRelease(u64(order_id))
+        .accountsStrict({ arbiter: arbiter.publicKey, mandate, escrow, escrowToken: ata(escrow), merchantToken, mint, tokenProgram: TOKEN_PROGRAM_ID })
         .instruction();
       return { tx: await send([create, ix], [arbiter]) };
     },

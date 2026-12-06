@@ -137,7 +137,7 @@ export type ProgramError =
   | "WrongState"
   | "WindowClosed";
 
-export type EscrowState = "Funded" | "Delivered" | "Refunded" | "Released" | "RailRecorded" | "RailVoided";
+export type EscrowState = "Funded" | "Delivered" | "Refunded" | "Released" | "RailRecorded" | "RailVoided" | "Disputed";
 
 export type OrderStatus =
   | "created"

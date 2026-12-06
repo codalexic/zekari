@@ -22,6 +22,8 @@ That starts the web app on :3000, the gateway (Zekari Shield) on :4000 and the t
 
 - `pnpm typecheck` checks every package.
 - `npx tsx scripts/attacks.ts` runs the red-team attacks against the running gateway, with Zekari Shield off and on.
+- `pnpm eval` sends 20 shopping requests to the live agent and writes the results to `scripts/eval-results.md` (needs Anthropic credentials).
+- Shop dashboards: http://localhost:4100/merchant/techhub and `/merchant/saxli` show the shop's orders and take a CSV catalog upload. New products are searchable by the agent right away and go through Zekari Shield like every listing.
 
 ### On devnet
 
@@ -41,9 +43,11 @@ All `POST`, on the gateway unless noted.
 | `/demo/decline-next` | The next TBC card payment is declined |
 | `/demo/chain { down }` | Simulates an RPC outage: chain calls time out |
 | `/demo/hijack { order_id? }` | Pays the attacker wallet as if the agent had been fooled |
-| `/demo/no-ship { order_id }` | The shop never ships: the courier is cancelled |
+| `/demo/no-ship { order_id }` | The shop never ships: the courier is cancelled, and the arbiter refunds it after the ship deadline |
 | `/demo/reset` | Clears orders, approvals, the mock chain and the shops. The audit log is kept and gets a reset row |
 | `/refunds { order_id, manual: true }` | "Mark damaged": refunds a delivered order inside the window |
+| `/refunds { order_id, photo_base64, media_type }` | Photo refund: the AI verdict refunds it, or opens a dispute that freezes the escrow on-chain |
+| `GET /disputes`, `/disputes/:id/decision { decision: refund \| release }` | A human settles a dispute |
 | shops `/demo/courier/:id/shipped`, `/delivered` | Moves an order along without waiting for the courier |
 
 ## What's mocked
@@ -55,6 +59,7 @@ Every item below has a `// MOCK:` comment in the code.
 - **Lari:** the money is mGEL, a devnet test token with 2 decimals, not real lari.
 - **Owner signature:** with `DEMO_OWNER=true` the gateway signs mandates and approvals as the owner instead of Phantom.
 - **Refund window:** 120 s so it fits in a demo; a real shop would use days.
+- **Ship deadline:** an order that never ships is refunded after 600 s (the program's `SHIP_DEADLINE`). On the mock chain `SHIP_DEADLINE_SEC` can shorten it for the demo.
 - **Shop keys:** the shops sign carts with keys from a fixed seed unless `TECHHUB_KEYPAIR` / `SAXLI_KEYPAIR` are set; the gateway trusts the matching public keys unless `TECHHUB_PUBKEY` / `SAXLI_PUBKEY` are set.
 - **Attacker:** the poisoned Saxli listing (`sx-lap-09`) and the attacker wallet it asks for are demo fixtures.
 - **TBC bank rail:** there's no real sandbox. `charge()` approves after 600 ms unless a decline was armed, then the "bank" calls back `/webhooks/tbc`. `refund()` always approves.

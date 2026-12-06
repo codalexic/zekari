@@ -101,9 +101,11 @@ const vaultImpl: Vault = {
   },
 
   async refund(order_id) {
-    const e = escrow(order_id, "Delivered", "Funded");
-    // delivered: only inside the window. never shipped: only after the ship deadline
-    const open = e.state === "Delivered" ? Date.now() - (e.delivered_at ?? 0) <= REFUND_WINDOW_S * 1000 : Date.now() - e.funded_at > SHIP_DEADLINE_S * 1000;
+    const e = escrow(order_id, "Delivered", "Funded", "Disputed");
+    // delivered: only inside the window. never shipped: only after the ship deadline. disputed: any time
+    const open =
+      e.state === "Disputed" ||
+      (e.state === "Delivered" ? Date.now() - (e.delivered_at ?? 0) <= REFUND_WINDOW_S * 1000 : Date.now() - e.funded_at > SHIP_DEADLINE_S * 1000);
     if (!open) throw new VaultError("WindowClosed");
     e.state = "Refunded";
     if (mandate) mandate.spent -= e.amount;
@@ -114,6 +116,18 @@ const vaultImpl: Vault = {
     const e = escrow(order_id, "Delivered");
     if (Date.now() - (e.delivered_at ?? 0) <= REFUND_WINDOW_S * 1000) throw new VaultError("WindowClosed", "WindowClosed: refund window still open");
     e.state = "Released";
+    return { tx: sig() };
+  },
+
+  async openDispute(order_id) {
+    const e = escrow(order_id, "Delivered");
+    if (Date.now() - (e.delivered_at ?? 0) > REFUND_WINDOW_S * 1000) throw new VaultError("WindowClosed", "WindowClosed: too late to dispute");
+    e.state = "Disputed";
+    return { tx: sig() };
+  },
+
+  async resolveRelease(order_id) {
+    escrow(order_id, "Disputed").state = "Released";
     return { tx: sig() };
   },
 
