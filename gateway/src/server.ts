@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { PORTS } from "@zekari/shared";
 import { auditRoutes } from "./routes/audit.js";
 import { mcpRoutes } from "./routes/mcp.js";
+import { mandateRoutes } from "./routes/mandates.js";
 
 const app = express();
 app.use(express.json());
@@ -22,6 +23,7 @@ app.get("/health", (_req, res) => {
 });
 app.use(auditRoutes);
 app.use(mcpRoutes);
+app.use(mandateRoutes);
 
 app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   res.status(err instanceof ZodError ? 400 : err.status ?? 500).json({ error: err.message });
