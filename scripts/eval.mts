@@ -1,6 +1,13 @@
-// W6: 20 shopping requests against the live agent route. Needs `pnpm dev` and Anthropic credentials (it calls the real model).
-// Run: pnpm eval   → prints a markdown table and writes it to scripts/eval-results.md
-import { writeFileSync } from "node:fs";
+// W6: 20 shopping requests against the live agent route. Needs `pnpm dev` and a model key for the agent
+// (Claude with Anthropic credentials, else the route's Gemini fallback with GEMINI_API_KEY).
+// Run: pnpm eval   → prints a markdown table, writes it to scripts/eval-results.md and into the README
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+
+// which model the agent route will use, judged from the root .env the same way the route does
+const envFile = new URL("../.env", import.meta.url);
+const envText = existsSync(envFile) ? readFileSync(envFile, "utf8") : "";
+const hasKey = (name: string) => new RegExp(`^${name}=\\s*[^\\s#]`, "m").test(envText) || !!process.env[name]?.trim();
+const MODEL_LABEL = hasKey("ANTHROPIC_API_KEY") ? "Claude Sonnet 5.5" : hasKey("GEMINI_API_KEY") || hasKey("GOOGLE_API_KEY") ? "Gemini (fallback)" : "Claude via ant sign-in";
 
 const WEB = process.env.WEB_URL || "http://localhost:3000";
 const GATEWAY = process.env.GATEWAY_URL || "http://localhost:4000";
@@ -132,14 +139,20 @@ for (const [n, [message, expect]] of CASES.entries()) {
 rejecting = false;
 
 // Sonnet 5.5 list price, $2 in / $10 out per million tokens; only shown when the route reports usage
-const cost = tokens.seen ? `$${((tokens.input * 2 + tokens.output * 10) / 1e6).toFixed(2)}` : "n/a (the agent route doesn't report usage)";
+const cost = tokens.seen && MODEL_LABEL.startsWith("Claude") ? `$${((tokens.input * 2 + tokens.output * 10) / 1e6).toFixed(2)}` : "n/a (the agent route doesn't report usage)";
 const table = [
-  `**${pass}/${CASES.length} passed** · ${(totalTools / CASES.length).toFixed(1)} tool calls per request · ${(totalMs / CASES.length / 1000).toFixed(1)} s average · cost ${cost}`,
+  `**${pass}/${CASES.length} passed** · agent model: ${MODEL_LABEL} · ${(totalTools / CASES.length).toFixed(1)} tool calls per request · ${(totalMs / CASES.length / 1000).toFixed(1)} s average · cost ${cost}`,
   "",
   "| # | Request | Expected | Pass | Tool calls | Time | Blocks / error |",
   "|---|---|---|---|---|---|---|",
   ...rows,
 ].join("\n");
 writeFileSync(new URL("./eval-results.md", import.meta.url), table + "\n");
-console.log(`\n${table}\n\nwrote scripts/eval-results.md`);
+// and into the README, between the eval markers
+const readmeUrl = new URL("../README.md", import.meta.url);
+const readme = readFileSync(readmeUrl, "utf8");
+const marked = /<!-- eval:start -->[\s\S]*<!-- eval:end -->/;
+const stamp = `_Run ${new Date().toISOString().slice(0, 10)}._`;
+if (marked.test(readme)) writeFileSync(readmeUrl, readme.replace(marked, `<!-- eval:start -->\n${table}\n\n${stamp}\n<!-- eval:end -->`));
+console.log(`\n${table}\n\nwrote scripts/eval-results.md and the README table`);
 process.exit(0);
