@@ -1,0 +1,28 @@
+import { notify } from "./gateway.js";
+
+export type CourierEvent = "shipped" | "delivered";
+
+const timers = new Map<string, NodeJS.Timeout[]>();
+
+const send = (order_id: string, event: CourierEvent) => notify("/webhooks/courier", { order_id, event });
+
+// MOCK: no real courier; COURIER_AUTO ships after 8 s and delivers after 16 s, or the demo panel triggers it
+export function start(order_id: string) {
+  if (process.env.COURIER_AUTO === "false" || timers.has(order_id)) return;
+  timers.set(order_id, [
+    setTimeout(() => send(order_id, "shipped"), 8_000),
+    setTimeout(() => {
+      timers.delete(order_id);
+      send(order_id, "delivered");
+    }, 16_000),
+  ]);
+}
+
+// a manual delivery cancels the timer, so delivered isn't sent twice
+export function trigger(order_id: string, event: CourierEvent) {
+  if (event === "delivered") {
+    timers.get(order_id)?.forEach(clearTimeout);
+    timers.delete(order_id);
+  }
+  return send(order_id, event);
+}

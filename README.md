@@ -7,3 +7,8 @@ Zekari is an AI shopping agent for Georgian online stores. You tell it what you 
 The agent never holds your money directly. Every action goes through Zekari Shield, a gateway that filters prompt injections out of shop data and checks each payment against your mandate. A Solana program then checks the same limits again on-chain, so even a hijacked agent can't overspend. Payments wait in escrow until delivery, and a damaged item gets refunded.
 
 Built at the GAIA National AI Hackathon, December 2026. Sandbox only: Solana devnet, a mock lari token, and a mock TBC bank rail.
+
+## Mocks
+
+- Shop signing keys come from a fixed seed unless `TECHHUB_KEYPAIR` / `SAXLI_KEYPAIR` are set.
+- Courier: with `COURIER_AUTO=true` an order ships 8 s after the shop confirms it and is delivered 8 s later; `POST /demo/courier/:id/:event` triggers it by hand.
