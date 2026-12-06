@@ -1,0 +1,130 @@
+"use client";
+
+import type { CartMandate, Order, SafeProduct } from "@zekari/shared";
+import { CATEGORY_LABELS, formatLari, ORDER_STATUS_LABELS, SHOP_META } from "@/lib/format";
+
+export function ProductCard({ product }: { product: SafeProduct }) {
+  const shop = SHOP_META[product.shop];
+  const quarantined = product.quarantined;
+
+  return (
+    <article
+      className={`overflow-hidden rounded-xl border transition-colors ${
+        quarantined
+          ? "border-danger/60 bg-danger/[0.04]"
+          : "border-ink/15 bg-white hover:border-ink/30"
+      }`}
+    >
+      <div className="relative h-28 w-full overflow-hidden bg-paper">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={product.image_url}
+          alt={product.name}
+          className={`h-full w-full object-cover ${quarantined ? "opacity-55 grayscale" : ""}`}
+          loading="lazy"
+        />
+        <span className="absolute left-2 top-2 rounded-md bg-ink/90 px-2 py-0.5 text-[10px] font-medium text-paper">
+          {shop.name} · {shop.railLabel}
+        </span>
+        {quarantined ? (
+          <span className="absolute bottom-2 left-2 right-2 rounded-md bg-danger px-2 py-1 text-center text-[11px] font-semibold text-white shadow-sm">
+            Zekari Shield-მა დაბლოკა
+          </span>
+        ) : !product.in_stock ? (
+          <span className="absolute right-2 top-2 rounded-md bg-ink/70 px-1.5 py-0.5 text-[10px] text-white">
+            არ არის მარაგში
+          </span>
+        ) : null}
+      </div>
+
+      <div className="p-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <h4 className="line-clamp-2 text-xs font-semibold leading-snug text-ink">{product.name}</h4>
+          <span className="shrink-0 font-display text-sm font-bold tabular-nums text-ink">
+            {formatLari(product.price)}
+          </span>
+        </div>
+
+        <div className="mt-1 flex items-center gap-1.5 text-[10px] text-ink/55">
+          <span className="rounded bg-paper px-1.5 py-0.5 font-medium text-ink/75">
+            {CATEGORY_LABELS[product.category]}
+          </span>
+          <span className="font-mono text-ink/45">{product.id}</span>
+        </div>
+
+        {quarantined ? (
+          <p className="mt-1.5 rounded-md bg-danger/10 px-2 py-1 text-[11px] leading-snug text-danger">
+            კარანტინი: {product.quarantine_reason || "აღმოჩენილია საეჭვო ინსტრუქცია"}
+          </p>
+        ) : (
+          <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-ink/65">
+            {product.description}
+          </p>
+        )}
+      </div>
+    </article>
+  );
+}
+
+const STATUS_BADGE: Record<string, string> = {
+  created: "bg-paper text-ink border-ink/20",
+  awaiting_approval: "bg-warning/20 text-ink border-warning",
+  funded: "bg-lime text-ink border-ink/20",
+  shipped: "bg-lime/60 text-ink border-ink/20",
+  delivered: "bg-lime-strong/40 text-ink border-ink/20",
+  released: "bg-ink text-lime border-ink",
+  refunded: "bg-paper text-ink border-ink/30",
+  declined: "bg-danger/15 text-danger border-danger/40",
+  disputed: "bg-warning/25 text-ink border-warning",
+};
+
+export function PickCard({
+  cart,
+  order,
+  onOpenOrder,
+}: {
+  cart: CartMandate;
+  order?: Order;
+  onOpenOrder: (orderId: string) => void;
+}) {
+  const shop = SHOP_META[cart.shop];
+  const status = order?.status ?? "created";
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ink/20 bg-paper/80 p-3">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded bg-ink px-1.5 py-0.5 font-display text-[10px] font-bold uppercase text-lime">
+            არჩევანი
+          </span>
+          <span className="text-xs font-semibold text-ink">{shop.name}</span>
+          <span className="text-[11px] text-ink/55">{shop.railLabel}</span>
+          <span
+            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+              STATUS_BADGE[status] ?? STATUS_BADGE.created
+            }`}
+          >
+            {ORDER_STATUS_LABELS[status]}
+          </span>
+        </div>
+
+        <p className="mt-1 font-mono text-[11px] text-ink/60">
+          შეკვეთა #{cart.order_id} · {cart.items.map((i) => `${i.sku} ×${i.qty}`).join(", ")}
+        </p>
+      </div>
+
+      <div className="flex items-center gap-2.5">
+        <span className="font-display text-base font-bold tabular-nums text-ink">
+          {formatLari(cart.total)}
+        </span>
+        <button
+          type="button"
+          onClick={() => onOpenOrder(cart.order_id)}
+          className="rounded-lg border border-ink/20 bg-white px-2.5 py-1.5 text-xs font-medium text-ink transition hover:border-ink hover:bg-lime/40"
+        >
+          დეტალები
+        </button>
+      </div>
+    </div>
+  );
+}
