@@ -70,6 +70,7 @@ export type AuditEntry = {
   reason: string | null;
   input_hash: string;
   prev_hash: string;
+  anchor_tx?: string | null; // tx whose Memo holds prev_hash on-chain; null/absent for mock or unanchored rows
   hash: string; // sha256(prev_hash + canonical json of everything above)
 };
 
@@ -159,6 +160,18 @@ export type Order = {
   status: OrderStatus;
   tx?: string;
   delivered_at?: string;
+  payment_mandate?: PaymentMandate;
+};
+
+// AP2-style: what the gateway signs off after a payment went through
+export type PaymentMandate = {
+  type: "PaymentMandate";
+  mandate_id: string;
+  order_id: string;
+  rail: Rail;
+  agent_initiated: true;
+  human_approved: boolean;
+  tx_sig: string;
 };
 
 export type Approval = {
