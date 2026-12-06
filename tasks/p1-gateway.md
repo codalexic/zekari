@@ -15,12 +15,12 @@ Don't edit: `web/`, `merchants/`, `program/`, or Khatia's gateway files (`rails/
 
 ## Gate 1: MVP on mock chain
 
-- [ ] #3 **A1 + A2 first, merge within ~1 hour.** This unblocks Khatia. _(blocks #5, #6, #7, #10, #30, #31, #32)_
+- [x] #3 **A1 + A2 first, merge within ~1 hour.** This unblocks Khatia. _(blocks #5, #6, #7, #10, #30, #31, #32)_
   - `chain/index.ts`: the `Vault` interface + `VaultError` (PLAN A1), and the map from program errors to block codes.
   - `chain/mock.ts`: same checks and order as the program (PLAN C2), fake `MOCK_` signatures.
   - `state.ts`: `carts`, `orders`, `approvals`, and `settings = { shield: process.env.SHIELD !== "off", declineNextTbc: false }`. Khatia reads and writes `settings`.
   - Also export `auditHead()` from `audit.ts` (the last row's hash, or genesis).
-- [ ] #4 **Make `screen()` in `tools.ts` async now:** `await Promise.all(products.map(async p => shield(p)))`. Then Khatia can make `shield()` async without touching your file. _(blocks #38)_
+- [x] #4 **Make `screen()` in `tools.ts` async now:** `await Promise.all(products.map(async p => shield(p)))`. Then Khatia can make `shield()` async without touching your file. _(blocks #38)_
 - [ ] #5 **A3** mandate routes: `POST /mandates`, `GET /mandates/current`, `GET /mandates/:id`, `POST /mandates/revoke`. _(needs #3; blocks #8, #18, #19)_
 - [ ] #6 **A4** tools: `get_mandate`; `checkout` stores the cart and refuses quarantined products; `pay` (all 8 steps in PLAN A4, Shield on/off); `wait_for_approval` (45 s long-poll, then `pending`); `track_order`. _(needs #3; stub ok: #29; blocks #7, #8, #9, #12, #15, #17, #18, #19, #28)_
   - The TBC branch of `pay` calls `charge()` from `gateway/src/rails/tbc.ts` (Khatia). If it isn't merged yet, put a one-line stub there and tell Khatia.
