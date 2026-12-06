@@ -15,7 +15,7 @@ Don't edit: `web/`, `merchants/`, `program/`, or Khatia's gateway files (`rails/
 
 ## Gate 1: MVP on mock chain
 
-- [ ] #3 **A1 + A2 first, merge within ~1 hour.** This unblocks Khatia. _(blocks #5, #6, #7, #10, #30, #31, #32)_
+- [x] #3 **A1 + A2 first, merge within ~1 hour.** This unblocks Khatia. _(blocks #5, #6, #7, #10, #30, #31, #32)_
   - `chain/index.ts`: the `Vault` interface + `VaultError` (PLAN A1), and the map from program errors to block codes.
   - `chain/mock.ts`: same checks and order as the program (PLAN C2), fake `MOCK_` signatures.
   - `state.ts`: `carts`, `orders`, `approvals`, and `settings = { shield: process.env.SHIELD !== "off", declineNextTbc: false }`. Khatia reads and writes `settings`.
