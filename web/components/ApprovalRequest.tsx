@@ -1,112 +1,101 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import type { Approval, Order } from "@zekari/shared";
 import { MOCK_CHAIN } from "@/lib/api";
-import { formatCountdown, formatLari, SHOP_META } from "@/lib/format";
+import { formatLari, formatTime, SHOP_META } from "@/lib/format";
 import { useLang } from "@/lib/lang";
-import { shortAddress } from "@/lib/phantom";
-import { WorkspaceIcon } from "./WorkspaceIcon";
+import { GateRoute } from "./GateMotion";
 import { StatusChip } from "./StatusChip";
-
-const APPROVAL_TTL_MS = 5 * 60_000;
+import { WorkspaceIcon } from "./WorkspaceIcon";
 
 export function ApprovalRequest({
   approval,
   order,
-  walletAddress,
+  demoOwner,
+  animateRoute,
   submitting,
+  active,
   statusText,
   error,
   onDecide,
+  onOpenOrder,
 }: {
-  approval: Approval | null;
+  approval: Approval;
   order?: Order;
-  walletAddress: string | null;
+  demoOwner: boolean;
+  animateRoute: boolean;
   submitting: boolean;
+  active: boolean;
   statusText: string | null;
   error: string | null;
   onDecide: (approvalId: string, approve: boolean, usePhantom: boolean) => Promise<void>;
+  onOpenOrder: (orderId: string) => void;
 }) {
-  const { lang, t } = useLang();
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!approval) return;
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [approval]);
-
-  if (!approval) return null;
-
-  const shop = SHOP_META[approval.shop];
-  const remainingMs = Date.parse(approval.created_at) + APPROVAL_TTL_MS - now;
-  const timedOut = remainingMs <= 0;
-  const preferPhantom = !MOCK_CHAIN;
+  const { t } = useLang();
+  const isBank = approval.shop === "saxli";
+  const usePhantom = !MOCK_CHAIN && !isBank;
 
   return (
-    <article className="workspace-enter rounded-xl border border-line-strong bg-surface p-4 sm:p-5">
-      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-secondary">{t.workspace.passRequest}</p>
-          <h3 className="mt-1 text-card-title font-medium">{t.shops[approval.shop]}</h3>
+    <article className="min-w-0 overflow-hidden rounded-xl border border-line-strong bg-surface">
+      <header className="px-4 pb-3 pt-4 sm:px-5 sm:pt-5">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0">
+            <h3 className="break-words text-card-title font-semibold">{t.shops[approval.shop]}</h3>
+            <p className="mt-1 text-sm text-secondary">{SHOP_META[approval.shop].railLabel}</p>
+          </div>
+          <p className="text-amount font-medium tabular-nums">{formatLari(approval.total)}</p>
         </div>
-        <p className="text-amount font-medium tabular-nums">{formatLari(approval.total)}</p>
+        {order && order.items.length > 0 && (
+          <p className="mt-2 break-words text-sm text-secondary">
+            {order.items.map((item) => item.sku + " × " + item.qty).join(", ")}
+          </p>
+        )}
       </header>
-
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-y border-line bg-recess/45 px-4 py-1.5 sm:px-5">
         <StatusChip decision="approval" />
-        <span className="text-sm font-medium tabular-nums text-warning">
-          <span className="sr-only">{t.mandateCard.expiresIn} </span>
-          {formatCountdown(remainingMs, lang)}
-        </span>
+        <GateRoute state="approval" animate={animateRoute} />
       </div>
-      <p className="my-3 text-sm leading-relaxed text-secondary">{t.approval.desc}</p>
-
-      <details className="ui-disclosure">
-        <summary>
-          {t.product.details}
-          <WorkspaceIcon name="chevron" size={16} />
-        </summary>
-        <dl className="space-y-2 pb-3 text-sm">
-          <div className="flex flex-wrap justify-between gap-x-2">
-            <dt className="text-secondary">{t.approval.shop}</dt>
-            <dd>{t.shops[approval.shop]} · {shop.railLabel}</dd>
-          </div>
-          <div className="flex flex-wrap justify-between gap-x-2">
-            <dt className="text-secondary">{t.approval.order}</dt>
-            <dd className="break-all font-mono text-xs">#{approval.order_id}</dd>
-          </div>
-          {order && order.items.length > 0 && (
+      <div className="px-4 pb-4 pt-3 sm:px-5">
+        <p className="mb-2 text-sm leading-relaxed text-secondary">{t.approval.desc}</p>
+        <details className="ui-disclosure">
+          <summary>
+            {t.product.details}
+            <WorkspaceIcon name="chevron" size={16} />
+          </summary>
+          <dl className="space-y-2 pb-3 text-sm">
             <div className="flex flex-wrap justify-between gap-x-2">
-              <dt className="text-secondary">{t.approval.items}</dt>
-              <dd className="break-words">{order.items.map((item) => item.sku + " ×" + item.qty).join(", ")}</dd>
+              <dt className="text-secondary">{t.approval.order}</dt>
+              <dd className="break-all font-mono text-xs">#{approval.order_id}</dd>
             </div>
+            <div className="flex flex-wrap justify-between gap-x-2">
+              <dt className="text-secondary">{t.approval.requestedAt}</dt>
+              <dd><time dateTime={approval.created_at}>{formatTime(approval.created_at)}</time></dd>
+            </div>
+          </dl>
+          {!order && (
+            <button type="button" onClick={() => onOpenOrder(approval.order_id)} className="ui-button ui-quiet mb-2">
+              {t.approval.viewOrder}
+            </button>
           )}
-          <div className="flex flex-wrap justify-between gap-x-2">
-            <dt className="text-secondary">{t.approval.mode}</dt>
-            <dd>{preferPhantom ? walletAddress ? "Phantom (" + shortAddress(walletAddress) + ")" : "Phantom (Devnet)" : "Mock"}</dd>
-          </div>
-        </dl>
-      </details>
+        </details>
 
-      {statusText && <p role="status" className="mb-3 text-sm text-secondary">{statusText}</p>}
-      {error && <p role="alert" className="mb-3 break-words text-sm text-danger">{error}</p>}
+        {active && statusText && <p role="status" className="mb-3 text-sm text-secondary">{statusText}</p>}
+        {error && <p role="alert" className="mb-3 break-words text-sm text-danger">{error}</p>}
 
-      <div className="mt-1 flex flex-wrap justify-end gap-2">
-        <button type="button" disabled={submitting} onClick={() => onDecide(approval.approval_id, false, false)} className="ui-button ui-outline">
-          {t.approval.reject}
-        </button>
-        <button type="button" disabled={submitting || timedOut} onClick={() => onDecide(approval.approval_id, true, preferPhantom)} className="ui-button ui-primary">
-          {submitting ? t.approval.signing : preferPhantom ? t.approval.approvePhantom : t.approval.approve}
-        </button>
+        <div aria-busy={active} className="mt-2 flex flex-wrap justify-end gap-2">
+          <button type="button" disabled={submitting} onClick={() => onDecide(approval.approval_id, false, false)} className="ui-button ui-outline">
+            {t.approval.reject}
+          </button>
+          <button type="button" disabled={submitting} onClick={() => onDecide(approval.approval_id, true, usePhantom)} className="ui-button ui-primary">
+            {usePhantom ? t.approval.approvePhantom : t.approval.approve}
+          </button>
+        </div>
+        {usePhantom && demoOwner && (
+          <button type="button" disabled={submitting} onClick={() => onDecide(approval.approval_id, true, false)} className="ui-button ui-quiet mt-2">
+            {t.approval.fallbackDemoOwner}
+          </button>
+        )}
       </div>
-      {preferPhantom && (
-        <button type="button" disabled={submitting || timedOut} onClick={() => onDecide(approval.approval_id, true, false)} className="ui-button ui-quiet mt-2">
-          {t.approval.fallbackDemoOwner}
-        </button>
-      )}
     </article>
   );
 }

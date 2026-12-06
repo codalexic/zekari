@@ -55,7 +55,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 
 export const SHOP_META: Record<Shop, { name: string; rail: Rail; railLabel: string }> = {
   techhub: { name: "TechHub", rail: "solana-escrow", railLabel: "Solana Escrow" },
-  saxli: { name: "სახლი (Saxli)", rail: "tbc-sandbox", railLabel: "TBC Rail" },
+  saxli: { name: "სახლი (Saxli)", rail: "tbc-sandbox", railLabel: "TBC Sandbox" },
 };
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {

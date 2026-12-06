@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuditEntry } from "@zekari/shared";
 import { StatusChip } from "@/components/StatusChip";
 import { SubpageHeader } from "@/components/SubpageHeader";
@@ -11,13 +11,14 @@ import { useLang } from "@/lib/lang";
 type Row = AuditEntry & { anchored_seq?: number | null };
 type Verify = { ok: boolean; rows: Row[]; broken_at?: number };
 
-async function verifyOrder(orderId: string): Promise<Verify> {
+async function verifyOrder(orderId: string, signal: AbortSignal): Promise<Verify | null> {
   const res = await fetch(`${GATEWAY_URL}/verify/${encodeURIComponent(orderId)}`, {
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+    cache: "no-store",
   });
-  const body = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
-  return body as Verify;
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error("Verification failed");
+  return await res.json() as Verify;
 }
 
 export default function VerifyPage() {
@@ -25,76 +26,104 @@ export default function VerifyPage() {
   const [orderId, setOrderId] = useState("");
   const [result, setResult] = useState<Verify | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<"missing" | "unavailable" | null>(null);
+  const activeRequest = useRef<AbortController | null>(null);
 
-  async function check(id: string) {
+  const check = useCallback(async (id: string) => {
     if (!id.trim()) return;
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
     setBusy(true);
     setError(null);
     setResult(null);
     try {
-      setResult(await verifyOrder(id.trim()));
-    } catch (err) {
-      setError((err as Error).message);
+      const proof = await verifyOrder(id.trim(), controller.signal);
+      if (activeRequest.current !== controller) return;
+      if (proof?.rows.length) setResult(proof);
+      else setError("missing");
+    } catch {
+      if (activeRequest.current === controller) setError("unavailable");
     } finally {
-      setBusy(false);
+      if (activeRequest.current === controller) {
+        setBusy(false);
+        activeRequest.current = null;
+      }
     }
-  }
+  }, []);
 
-  // /verify?order=123 opens straight on that order
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("order");
     if (id) {
       setOrderId(id);
       void check(id);
     }
-  }, []);
+    return () => {
+      activeRequest.current?.abort();
+      activeRequest.current = null;
+    };
+  }, [check]);
+
+  const hasVerifiedAnchor = result?.rows.some((row) =>
+    isRealSolanaTx(row.anchor_tx) && row.anchored_seq != null,
+  );
 
   return (
     <div className="min-h-screen bg-paper text-ink">
       <SubpageHeader active="verify" />
       <main className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="font-display text-3xl font-bold tracking-tight">{t.verify.title}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-secondary">{t.verify.subtitle}</p>
 
         <form
-          className="mt-5 flex gap-2"
+          className="mt-5 max-w-md"
+          aria-busy={busy}
           onSubmit={(e) => {
             e.preventDefault();
             void check(orderId);
           }}
         >
-          <input
-            value={orderId}
-            onChange={(e) => setOrderId(e.target.value)}
-            placeholder={t.verify.placeholder}
-            className="min-w-0 max-w-72 flex-1 rounded-md border border-line-strong bg-recess px-3 py-2 font-mono text-sm focus:border-ink"
-          />
-          <button
-            disabled={busy || !orderId.trim()}
-            className="rounded-md bg-ink px-5 py-2 font-semibold text-inverse transition hover:bg-ink/85 disabled:opacity-50"
-          >
-            {busy ? t.verify.checking : t.verify.checkBtn}
-          </button>
+          <label htmlFor="verify-order-id" className="block text-sm font-medium">{t.verify.placeholder}</label>
+          <div className="mt-2 flex flex-wrap items-start gap-2">
+            <input
+              id="verify-order-id"
+              spellCheck={false}
+              autoCapitalize="none"
+              disabled={busy}
+              value={orderId}
+              onChange={(e) => {
+                setOrderId(e.target.value);
+                setResult(null);
+                setError(null);
+              }}
+              className="min-h-11 min-w-[10rem] flex-1 rounded-md border border-line-strong bg-surface px-3 py-2 font-mono text-base focus:border-ink"
+            />
+            <button
+              disabled={busy || !orderId.trim()}
+              className="ui-button ui-primary"
+            >
+              {busy ? t.verify.checking : t.verify.checkBtn}
+            </button>
+          </div>
         </form>
-        {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+        {error && <p role="alert" className="mt-3 text-sm text-danger">{error === "missing" ? t.verify.notFound : t.verify.unavailable}</p>}
 
         {result && (
           <>
             <div
+              role="status"
               className={`mt-6 rounded-2xl border p-5 ${
                 result.ok ? "border-approved bg-recess/40" : "border-danger/40 bg-danger/10"
               }`}
             >
               <div className="font-display text-2xl font-bold">
-                {result.ok ? t.verify.verified : t.verify.brokenAt(result.broken_at)}
+                {result.ok ? (hasVerifiedAnchor ? t.verify.verified : t.verify.integrityOnly) : t.verify.brokenAt(result.broken_at)}
               </div>
               <div className="mt-1 text-sm text-secondary">
-                {result.ok ? t.verify.verifiedDesc(result.rows.length) : t.verify.brokenDesc}
+                {result.ok ? (hasVerifiedAnchor ? t.verify.verifiedDesc(result.rows.length) : t.verify.integrityDesc) : t.verify.brokenDesc}
               </div>
             </div>
 
-            <div className="mt-6 overflow-x-auto rounded-2xl border border-ink/15 bg-surface">
+            <div tabIndex={0} role="region" aria-label={t.verify.title} className="mt-6 overflow-x-auto rounded-xl border border-line bg-surface">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-ink/10 text-xs text-muted">
                   <tr>
@@ -119,10 +148,10 @@ export default function VerifyPage() {
                         </span>
                         {t.tools[r.action] || r.action}
                       </td>
-                      <td className="max-w-xs truncate px-4 py-2.5 text-xs text-secondary" title={r.reason ?? ""}>
+                      <td className="min-w-[11rem] max-w-xs break-words px-4 py-2.5 text-xs text-secondary">
                         {r.reason ?? "—"}
                       </td>
-                      <td className="px-4 py-2.5 text-xs">
+                      <td className="min-w-[9rem] px-4 py-2.5 text-xs">
                         {isRealSolanaTx(r.anchor_tx) ? (
                           <a
                             href={explorerTxUrl(r.anchor_tx!)}
@@ -133,7 +162,7 @@ export default function VerifyPage() {
                             {r.anchored_seq != null ? t.verify.memoMatch(r.anchored_seq) : t.verify.memoMismatch}
                           </a>
                         ) : (
-                          <span className="text-ink/35">—</span>
+                          <span className="text-secondary">{t.verify.noAnchor}</span>
                         )}
                       </td>
                     </tr>

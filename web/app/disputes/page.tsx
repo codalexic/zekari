@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuditEntry, Order, RefundVerdict } from "@zekari/shared";
 import { SubpageHeader } from "@/components/SubpageHeader";
 import { GATEWAY_URL } from "@/lib/api";
@@ -22,38 +22,43 @@ type Dispute = {
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${GATEWAY_URL}${path}`, {
     ...init,
+    cache: "no-store",
     headers: { "content-type": "application/json" },
-    signal: AbortSignal.timeout(20_000),
+    signal: init?.signal ?? AbortSignal.timeout(25_000),
   });
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
   return body as T;
 }
 
-function DisputeCard({ d, onDone }: { d: Dispute; onDone: (msg: string) => void }) {
+function DisputeCard({ d, onDone }: { d: Dispute; onDone: (id: string, status: Order["status"]) => void }) {
   const { t } = useLang();
   const [busy, setBusy] = useState<"refund" | "release" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  const lock = useRef(false);
 
   async function decide(decision: "refund" | "release") {
+    if (lock.current) return;
+    lock.current = true;
     setBusy(decision);
-    setError(null);
+    setError(false);
     try {
-      const r = await call<{ status: string; tx?: string }>(`/disputes/${encodeURIComponent(d.order_id)}/decision`, {
+      const result = await call<Pick<Order, "order_id" | "status">>(`/disputes/${encodeURIComponent(d.order_id)}/decision`, {
         method: "POST",
         body: JSON.stringify({ decision }),
       });
-      const base = decision === "refund" ? t.disputes.refundedSuccess : t.disputes.releasedSuccess;
-      onDone(`${d.order_id}: ${base}${r.tx ? ` (tx ${r.tx})` : ""}`);
-    } catch (err) {
-      setError((err as Error).message);
+      onDone(result.order_id, result.status);
+    } catch {
+      setError(true);
+    } finally {
+      lock.current = false;
       setBusy(null);
     }
   }
 
   const o = d.order;
   return (
-    <div className="rounded-2xl border border-ink/15 bg-surface p-5">
+    <article aria-busy={busy !== null} className="rounded-xl border border-line bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="font-mono text-xs text-muted">
@@ -76,7 +81,7 @@ function DisputeCard({ d, onDone }: { d: Dispute; onDone: (msg: string) => void 
         )}
       </div>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-[220px_1fr]">
+      <div className={"mt-4 grid gap-4 " + (d.photo_base64 ? "md:grid-cols-[220px_1fr]" : "")}>
         {d.photo_base64 ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -84,11 +89,7 @@ function DisputeCard({ d, onDone }: { d: Dispute; onDone: (msg: string) => void 
             alt={t.disputes.photoAlt}
             className="h-48 w-full rounded-xl border border-ink/10 object-cover"
           />
-        ) : (
-          <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-ink/20 text-xs text-muted">
-            {t.disputes.noPhoto}
-          </div>
-        )}
+        ) : null}
         <div className="space-y-3 text-sm">
           <div>
             <div className="text-xs font-medium text-muted">{t.disputes.reasonLabel}</div>
@@ -127,44 +128,66 @@ function DisputeCard({ d, onDone }: { d: Dispute; onDone: (msg: string) => void 
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button
+          type="button"
           onClick={() => decide("refund")}
           disabled={busy !== null}
-          className="rounded-xl bg-danger px-4 py-2 text-sm font-semibold text-on-danger transition hover:bg-danger/85 disabled:opacity-50"
+          className="ui-button ui-primary"
         >
           {busy === "refund" ? t.disputes.deciding : t.disputes.approveRefund}
         </button>
         <button
+          type="button"
           onClick={() => decide("release")}
           disabled={busy !== null}
-          className="rounded-xl border border-ink/20 bg-surface px-4 py-2 text-sm font-semibold transition hover:bg-ink/5 disabled:opacity-50"
+          className="ui-button ui-outline"
         >
           {busy === "release" ? t.disputes.deciding : t.disputes.releaseToMerchant}
         </button>
-        {error && <span className="text-sm text-danger">{error}</span>}
+        {error && <p role="alert" className="text-sm text-danger">{t.disputes.decisionFailed}</p>}
       </div>
-    </div>
+    </article>
   );
 }
 
 export default function DisputesPage() {
   const { t } = useLang();
   const [disputes, setDisputes] = useState<Dispute[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string[]>([]);
+  const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [done, setDone] = useState<{ id: string; status: Order["status"] } | null>(null);
+  const request = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setLoading(true);
     try {
-      setDisputes(await call<Dispute[]>("/disputes"));
-      setError(null);
-    } catch (err) {
-      setError((err as Error).message);
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]);
+      const result = await call<Dispute[]>("/disputes", { signal });
+      if (!controller.signal.aborted) {
+        setDisputes(result);
+        setError(false);
+      }
+    } catch {
+      if (!controller.signal.aborted) setError(true);
+    } finally {
+      if (!controller.signal.aborted) {
+        request.current = null;
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void load();
-    const timer = setInterval(load, 5_000);
-    return () => clearInterval(timer);
+    const timer = window.setInterval(() => {
+      if (!request.current && document.visibilityState === "visible") void load();
+    }, 15_000);
+    return () => {
+      window.clearInterval(timer);
+      request.current?.abort();
+    };
   }, [load]);
 
   return (
@@ -174,40 +197,34 @@ export default function DisputesPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-3xl font-bold tracking-tight">{t.disputes.title}</h1>
-            <p className="mt-2 max-w-2xl text-sm text-secondary">{t.disputes.subtitle}</p>
           </div>
           <button
             type="button"
             onClick={() => void load()}
-            className="rounded-md border border-line-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition hover:bg-recess"
+            className="ui-button ui-outline"
+            disabled={loading}
           >
             {t.disputes.refresh}
           </button>
         </div>
 
-        {done.map((m) => (
-          <div key={m} className="mt-3 rounded-xl border border-approved bg-recess/40 px-4 py-2 text-sm">
-            ✓ {m}
-          </div>
-        ))}
-        {error && <p className="mt-4 text-sm text-danger">{t.disputes.gatewayError(error)}</p>}
+        {done && (
+          <p role="status" className="mt-4 rounded-xl border border-line bg-recess px-4 py-3 text-sm">
+            #{done.id} · {t.orderStatus[done.status]}
+          </p>
+        )}
+        {error && <p role="alert" className="mt-4 text-sm text-danger">{t.disputes.loadFailed}</p>}
 
         <div className="mt-6 space-y-4">
-          {disputes === null && !error && (
-            <div className="h-32 animate-pulse rounded-2xl border border-ink/10 bg-surface" />
-          )}
-          {disputes?.length === 0 && (
-            <div className="rounded-2xl border border-ink/15 bg-surface p-8 text-center">
-              <div className="font-display text-base font-semibold text-ink">{t.disputes.emptyTitle}</div>
-              <p className="mx-auto mt-1 max-w-md text-xs text-muted">{t.disputes.emptyDesc}</p>
-            </div>
-          )}
+          {disputes === null && loading && <p role="status" className="text-sm text-secondary">{t.disputes.loading}</p>}
+          {disputes?.length === 0 && !error && <p className="text-sm text-secondary">{t.disputes.emptyTitle}</p>}
           {disputes?.map((d) => (
             <DisputeCard
               key={d.order_id}
               d={d}
-              onDone={(m) => {
-                setDone((x) => [m, ...x]);
+              onDone={(id, status) => {
+                setDone({ id, status });
+                setDisputes((current) => current?.filter((dispute) => dispute.order_id !== id) ?? null);
                 void load();
               }}
             />

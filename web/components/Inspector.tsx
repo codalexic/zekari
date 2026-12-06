@@ -10,6 +10,7 @@ export function Inspector({
   entries,
   selected,
   orders,
+  orderIds,
   connectionState,
   chainStatus,
   shieldOn,
@@ -21,6 +22,7 @@ export function Inspector({
   entries: AuditEntry[];
   selected: AuditEntry | undefined;
   orders: Record<string, Order>;
+  orderIds: string[];
   connectionState: "connecting" | "live" | "error";
   chainStatus: { loading: boolean; ok: boolean | null; broken: number | null };
   shieldOn: boolean;
@@ -91,8 +93,8 @@ export function Inspector({
                 </div>
               )}
             </dl>
-            {order && (
-              <button type="button" onClick={() => onOpenOrder(order.order_id)} className="ui-button ui-outline">
+            {orderId && orderIds.includes(orderId) && (
+              <button type="button" onClick={() => onOpenOrder(orderId)} className="ui-button ui-outline">
                 {t.product.details}
               </button>
             )}

@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { EscrowState, Order, RefundVerdict } from "@zekari/shared";
-import { getEscrow, requestManualRefund, requestPhotoRefund } from "@/lib/api";
-import { explorerTxUrl, formatCountdown, formatLari, isRealSolanaTx, SHOP_META } from "@/lib/format";
+import { getEscrow, getOrder, MOCK_CHAIN, requestManualRefund, requestPhotoRefund } from "@/lib/api";
+import { explorerTxUrl, formatLari, isRealSolanaTx, SHOP_META } from "@/lib/format";
 import { useLang } from "@/lib/lang";
 import { WorkspaceIcon } from "./WorkspaceIcon";
 
-const REFUND_WINDOW_MS = 120_000;
+// Base64 adds roughly one third. The gateway accepts at most 10 MiB of JSON.
+const MAX_PHOTO_BYTES = 7 * 1024 * 1024;
 
 type SupportedMediaType = "image/jpeg" | "image/png" | "image/webp";
 
@@ -68,20 +69,27 @@ function extractBase64(dataUrl: string): string {
 export function OrderDrawer({
   open,
   orders,
+  orderIds,
+  blockedAfterApproval,
+  onOrderLoaded,
   selectedOrderId,
   onSelectOrder,
   onClose,
   onOrderUpdated,
 }: {
   open: boolean;
-  orders: Order[];
+  orders: Record<string, Order>;
+  orderIds: string[];
+  blockedAfterApproval: ReadonlySet<string>;
+  onOrderLoaded: (order: Order) => void;
   selectedOrderId: string | null;
   onSelectOrder: (orderId: string) => void;
   onClose: () => void;
   onOrderUpdated: (orderId: string, patch: Partial<Order>) => void;
 }) {
-  const { lang, t } = useLang();
-  const [now, setNow] = useState(() => Date.now());
+  const { t } = useLang();
+  const [lookup, setLookup] = useState<{ id: string; state: "missing" | "error" } | null>(null);
+  const [lookupNonce, setLookupNonce] = useState(0);
   const [escrow, setEscrow] = useState<{ state: EscrowState; amount: number } | null>(null);
   const [escrowLoading, setEscrowLoading] = useState(false);
   const [escrowError, setEscrowError] = useState<string | null>(null);
@@ -108,22 +116,30 @@ export function OrderDrawer({
     };
   }, [open]);
 
-  const selected =
-    orders.find((o) => o.order_id === selectedOrderId) ?? (orders.length > 0 ? orders[orders.length - 1] : null);
+  const targetId = selectedOrderId ?? orderIds.at(-1);
+  const selected = targetId ? orders[targetId] : undefined;
 
   useEffect(() => {
-    if (!open) return;
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [open]);
+    if (!open || !targetId || selected) return;
+    const controller = new AbortController();
+    setLookup(null);
+    getOrder(targetId, controller.signal).then((order) => {
+      if (controller.signal.aborted) return;
+      if (order) onOrderLoaded(order);
+      else setLookup({ id: targetId, state: "missing" });
+    }).catch(() => {
+      if (!controller.signal.aborted) setLookup({ id: targetId, state: "error" });
+    });
+    return () => controller.abort();
+  }, [open, targetId, selected, lookupNonce, onOrderLoaded]);
 
   useEffect(() => {
     setPhoto(null);
+    setLookup(null);
     setRefundMessage(null);
     setRefundError(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
-  }, [selected?.order_id]);
+  }, [targetId]);
 
   useEffect(() => {
     if (!open || !selected) {
@@ -133,6 +149,7 @@ export function OrderDrawer({
     }
     let cancelled = false;
     setEscrowLoading(true);
+    setEscrow(null);
     setEscrowError(null);
     getEscrow(selected.order_id)
       .then((res) => {
@@ -171,13 +188,15 @@ export function OrderDrawer({
     if (!file) return;
     setRefundError(null);
     setRefundMessage(null);
+    setPhoto(null);
+    e.target.value = "";
 
     const mediaType = normalizeMediaType(file.type);
     if (!mediaType) {
       setRefundError(t.drawer.errMediaType);
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
+    if (file.size === 0 || file.size > MAX_PHOTO_BYTES) {
       setRefundError(t.drawer.errFileSize);
       return;
     }
@@ -201,6 +220,7 @@ export function OrderDrawer({
 
   async function handleLoadDemoPhoto(path: string, name: string) {
     setPhotoLoading(true);
+    setPhoto(null);
     setRefundError(null);
     setRefundMessage(null);
     try {
@@ -237,8 +257,8 @@ export function OrderDrawer({
       if (res.verdict) {
         setVerdictsByOrder((prev) => ({ ...prev, [selected.order_id]: res.verdict! }));
       }
-      const nextStatus = res.status || "disputed";
-      onOrderUpdated(selected.order_id, { status: nextStatus, ...(res.tx ? { tx: res.tx } : {}) });
+      const nextStatus = res.status;
+      onOrderUpdated(selected.order_id, { status: nextStatus });
       setRefundMessage(
         nextStatus === "refunded"
           ? t.drawer.msgPhotoRefunded
@@ -265,8 +285,8 @@ export function OrderDrawer({
     setRefundMessage(null);
     try {
       const res = await requestManualRefund(selected.order_id);
-      const nextStatus = res.status || "refunded";
-      onOrderUpdated(selected.order_id, { status: nextStatus, ...(res.tx ? { tx: res.tx } : {}) });
+      const nextStatus = res.status;
+      onOrderUpdated(selected.order_id, { status: nextStatus });
       setRefundMessage(
         nextStatus === "refunded"
           ? t.drawer.msgManualRefunded
@@ -278,11 +298,6 @@ export function OrderDrawer({
       setRefundLoading(null);
     }
   }
-
-  const windowLeftMs =
-    selected?.status === "delivered" && selected.delivered_at
-      ? Date.parse(selected.delivered_at) + REFUND_WINDOW_MS - now
-      : null;
 
   const activeVerdict = selected ? verdictsByOrder[selected.order_id] : undefined;
 
@@ -310,20 +325,18 @@ export function OrderDrawer({
           </button>
         </header>
 
-        {orders.length > 1 && (
-          <div className="flex gap-1.5 overflow-x-auto border-b border-ink/10 bg-surface/70 px-4 py-2">
-            {orders.map((o) => (
+        {orderIds.length > 1 && (
+          <div aria-label={t.approval.order} role="group" className="flex gap-1.5 overflow-x-auto border-b border-line px-4 py-2">
+            {[...orderIds].reverse().map((orderId) => (
               <button
-                key={o.order_id}
+                key={orderId}
                 type="button"
-                onClick={() => onSelectOrder(o.order_id)}
-                className={`shrink-0 rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
-                  selected?.order_id === o.order_id
-                    ? "border-ink bg-ink text-inverse"
-                    : "border-ink/15 bg-paper text-secondary hover:border-ink/40"
-                }`}
+                disabled={refundLoading !== null || photoLoading}
+                onClick={() => onSelectOrder(orderId)}
+                aria-pressed={targetId === orderId}
+                className="min-h-10 shrink-0 rounded-md border border-line px-2.5 py-1 font-mono text-xs font-medium text-secondary transition-colors aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-inverse disabled:opacity-60"
               >
-                #{o.order_id} · {formatLari(o.total)}
+                #{orderId}
               </button>
             ))}
           </div>
@@ -331,16 +344,31 @@ export function OrderDrawer({
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
           {!selected ? (
-            <div className="flex h-full flex-col items-center justify-center py-12 text-center">
-              <p className="text-card-title font-medium">{t.drawer.emptyTitle}</p>
-              <p className="mt-2 max-w-xs text-sm text-secondary">{t.drawer.emptyDesc}</p>
+            <div className="space-y-3 py-8 text-sm text-secondary">
+              {!targetId ? (
+                <p>{t.drawer.emptyTitle}</p>
+              ) : lookup?.id === targetId ? (
+                <>
+                  <p role="alert">{lookup.state === "missing" ? t.drawer.orderUnavailable : t.drawer.loadFailed}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {lookup.state === "error" && (
+                      <button type="button" onClick={() => setLookupNonce((nonce) => nonce + 1)} className="ui-button ui-outline">
+                        {t.leftPanel.retry}
+                      </button>
+                    )}
+                    <a href={"/verify?order=" + encodeURIComponent(targetId)} className="ui-button ui-outline">{t.nav.verify}</a>
+                  </div>
+                </>
+              ) : (
+                <p role="status">{t.drawer.loadingOrder}</p>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
               <div className="rounded-2xl border border-ink/15 bg-surface p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="font-mono text-[11px] text-muted">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="break-all font-mono text-[11px] text-muted">
                       {t.drawer.orderPrefix} #{selected.order_id}
                     </span>
                     <h3 className="font-display text-base font-bold text-ink">
@@ -355,15 +383,17 @@ export function OrderDrawer({
                       {formatLari(selected.total)}
                     </span>
                     <span className="mt-1 inline-block rounded-full bg-recess px-2 py-0.5 text-[10px] font-bold text-ink">
-                      {t.orderStatus[selected.status]}
+                      {selected.status === "awaiting_approval" && blockedAfterApproval.has(selected.order_id)
+                        ? t.approval.blockedStatus
+                        : t.orderStatus[selected.status]}
                     </span>
                   </div>
                 </div>
 
                 {selected.items.length > 0 && (
                   <div className="mt-3 border-t border-ink/10 pt-2.5 text-xs">
-                    {selected.items.map((item) => (
-                      <div key={item.sku} className="flex items-center justify-between py-0.5">
+                    {selected.items.map((item, index) => (
+                      <div key={item.sku + "-" + index} className="flex items-center justify-between py-0.5">
                         <span className="font-mono text-secondary">
                           {item.sku} ×{item.qty}
                         </span>
@@ -379,11 +409,10 @@ export function OrderDrawer({
                   <span className="text-muted">
                     {t.drawer.escrowLabel}{" "}
                     <strong className="font-mono text-ink">
-                      {escrowLoading ? t.drawer.loading : escrow ? escrow.state : "—"}
+                      {escrowLoading ? t.drawer.loading : escrow ? escrow.state : escrowError ? t.drawer.loadFailed : t.drawer.noEscrow}
                     </strong>
                   </span>
-                  {selected.tx &&
-                    (isRealSolanaTx(selected.tx) ? (
+                  {selected.tx && isRealSolanaTx(selected.tx) && (
                       <a
                         href={explorerTxUrl(selected.tx)}
                         target="_blank"
@@ -392,11 +421,7 @@ export function OrderDrawer({
                       >
                         Solana Explorer ↗
                       </a>
-                    ) : (
-                      <span className="rounded bg-paper px-2 py-0.5 font-mono text-[10px] text-secondary">
-                        {selected.tx}
-                      </span>
-                    ))}
+                  )}
                 </div>
 
                 {selected.payment_mandate && (
@@ -524,20 +549,13 @@ export function OrderDrawer({
                     <h4 className="font-display text-sm font-bold text-ink">
                       {t.drawer.reportTitle}
                     </h4>
-                    {windowLeftMs !== null && (
-                      <span
-                        className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
-                          windowLeftMs > 0 ? "bg-recess text-ink" : "bg-danger/15 text-danger"
-                        }`}
-                      >
-                        {windowLeftMs > 0 ? formatCountdown(windowLeftMs, lang) : t.drawer.windowClosed}
-                      </span>
-                    )}
                   </div>
                   <p className="text-xs leading-relaxed text-secondary">{t.drawer.reportDesc}</p>
 
                   <div className="space-y-2">
                     <input
+                      aria-label={t.drawer.photoLabel}
+                      disabled={photoLoading || refundLoading !== null}
                       ref={fileInputRef}
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
@@ -545,19 +563,21 @@ export function OrderDrawer({
                       className="block w-full cursor-pointer rounded-md border border-dashed border-ink/30 bg-paper px-3 py-2 text-xs text-ink file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-ink file:px-3 file:py-1.5 file:font-display file:text-xs file:font-bold file:text-inverse hover:border-ink"
                     />
 
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {demoPhotos.map((item) => (
-                        <button
-                          key={item.path}
-                          type="button"
-                          disabled={photoLoading || refundLoading !== null}
-                          onClick={() => handleLoadDemoPhoto(item.path, item.name)}
-                          className="rounded-lg border border-ink/15 bg-paper px-2 py-1.5 text-[11px] font-medium text-ink transition hover:border-ink hover:bg-recess/40 disabled:opacity-50"
-                        >
-                          {item.label}
-                        </button>
-                      ))}
-                    </div>
+                    {MOCK_CHAIN && (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {demoPhotos.map((item) => (
+                          <button
+                            key={item.path}
+                            type="button"
+                            disabled={photoLoading || refundLoading !== null}
+                            onClick={() => handleLoadDemoPhoto(item.path, item.name)}
+                            className="rounded-lg border border-ink/15 bg-paper px-2 py-1.5 text-[11px] font-medium text-ink transition hover:border-ink hover:bg-recess/40 disabled:opacity-50"
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   {photoLoading && <div className="h-32 animate-pulse rounded-xl bg-paper" />}
@@ -581,7 +601,7 @@ export function OrderDrawer({
 
                   <button
                     type="button"
-                    disabled={!photo || refundLoading !== null}
+                    disabled={!photo || photoLoading || refundLoading !== null}
                     onClick={handlePhotoRefund}
                     className="w-full rounded-md bg-ink px-4 py-2.5 font-display text-xs font-bold text-inverse transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -591,7 +611,7 @@ export function OrderDrawer({
                   <div className="border-t border-ink/10 pt-2.5">
                     <button
                       type="button"
-                      disabled={refundLoading !== null}
+                      disabled={photoLoading || refundLoading !== null}
                       onClick={handleReportDamagedManual}
                       className="w-full rounded-md border border-danger/50 bg-surface px-4 py-2 font-display text-xs font-bold text-danger transition hover:bg-danger hover:text-on-danger disabled:opacity-50"
                     >
@@ -602,13 +622,13 @@ export function OrderDrawer({
               )}
 
               {refundMessage && (
-                <div className="rounded-xl border border-ink/20 bg-recess/45 px-3.5 py-2.5 text-xs font-semibold text-ink">
+                <div role="status" className="rounded-xl border border-ink/20 bg-recess/45 px-3.5 py-2.5 text-xs font-semibold text-ink">
                   {refundMessage}
                 </div>
               )}
 
               {refundError && (
-                <div className="rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-xs font-medium text-danger">
+                <div role="alert" className="rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-xs font-medium text-danger">
                   {refundError}
                 </div>
               )}

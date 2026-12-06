@@ -6,10 +6,9 @@ import { useLang } from "@/lib/lang";
 import { PlanChecklist, type PlanStep } from "./PlanChecklist";
 import { PickCard, ProductCard } from "./ProductCard";
 import { PassRequest } from "./PassRequest";
-import { GateTrace } from "./GateMotion";
+import { GateRoute } from "./GateMotion";
 import { StatusChip } from "./StatusChip";
 import { WorkspaceIcon } from "./WorkspaceIcon";
-import { ZekariMark } from "./ZekariMark";
 
 export type ChatToolCall = {
   id: string;
@@ -35,9 +34,9 @@ export function Chat({
   turns,
   plan,
   streaming,
-  error,
   mandate,
   ordersById,
+  blockedAfterApproval,
   onSend,
   onRetryLast,
   onStop,
@@ -50,14 +49,15 @@ export function Chat({
   onShowMandate,
   mandateReady,
   paused,
+  pendingCount,
   pendingRequest,
 }: {
   turns: ChatTurn[];
   plan: PlanStep[];
   streaming: boolean;
-  error: string | null;
   mandate: Mandate | null;
   ordersById: Record<string, Order>;
+  blockedAfterApproval: ReadonlySet<string>;
   onSend: (text: string) => void;
   onRetryLast?: () => void;
   onStop: () => void;
@@ -70,12 +70,12 @@ export function Chat({
   onShowMandate: () => void;
   mandateReady: boolean;
   paused: boolean;
+  pendingCount: number;
   pendingRequest: React.ReactNode;
 }) {
   const { t } = useLang();
   const [input, setInput] = useState("");
   const [atLatest, setAtLatest] = useState(true);
-  const [drawIntro, setDrawIntro] = useState(true);
   const followLatest = useRef(true);
   const threadRef = useRef<HTMLDivElement>(null);
   const latestPayment = paymentEntries.at(-1)?.seq;
@@ -87,16 +87,17 @@ export function Chat({
     ...paymentEntries.map((entry) => ({ kind: "payment", time: Date.parse(entry.ts), entry }) as const),
   ].sort((a, b) => a.time - b.time);
   const lastTurn = turns.at(-1);
+  const activeCall = streaming ? lastTurn?.toolCalls?.findLast((call) => !call.result && !call.cancelled) : undefined;
+  const checkingPayment = activeCall?.name === "pay";
+  const waitingForOwner = activeCall?.name === "wait_for_approval";
+  const workingText = checkingPayment ? t.chat.checkingPayment
+    : waitingForOwner ? t.chat.waitingForApproval
+    : activeCall ? t.tools[activeCall.name] || t.chat.working : t.chat.working;
 
   useEffect(() => {
     const thread = threadRef.current;
     if (thread && hasTimeline && followLatest.current) thread.scrollTop = thread.scrollHeight;
-  }, [turns, plan, streaming, latestPayment, hasTimeline, hasPendingRequest]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDrawIntro(false), 840);
-    return () => window.clearTimeout(timer);
-  }, []);
+  }, [turns, plan, streaming, latestPayment, hasTimeline, hasPendingRequest, pendingCount]);
 
   function updateScrollPosition() {
     const thread = threadRef.current;
@@ -129,7 +130,7 @@ export function Chat({
 
   function errorRow(message: string, retry: boolean) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-tint px-3.5 py-2.5 text-sm text-danger">
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-tint px-3.5 py-2.5 text-sm text-danger">
         <span className="min-w-0 break-words">{message}</span>
         {retry && onRetryLast && !streaming && !paused && (
           <button type="button" onClick={onRetryLast} className="ui-button ui-outline !min-h-8 !border-danger !px-2.5 !py-1 !text-xs !text-danger">
@@ -142,7 +143,7 @@ export function Chat({
 
   return (
     <section aria-labelledby="gate-title" className="flex h-full min-h-0 flex-col overflow-hidden rounded-panel border border-line bg-surface">
-      <header className="shrink-0 border-b border-line px-4 py-3.5 sm:px-7 sm:py-4">
+      <header className="flex min-h-[3.75rem] shrink-0 items-center border-b border-line px-4 sm:px-7">
         <h2 id="gate-title" className="text-panel-title font-medium">{t.workspace.gate}</h2>
       </header>
 
@@ -153,19 +154,13 @@ export function Chat({
         aria-label={t.workspace.gate}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px]"
       >
-        {!hasTimeline && !error ? (
-          <div
-            data-gate-intro={drawIntro || undefined}
-            className="mx-auto flex min-h-full max-w-[28rem] flex-col items-start justify-center px-5 py-7 sm:px-8 sm:py-6"
-          >
-            <div className="gate-intro-line mb-4 flex h-12 w-full items-center text-ink sm:mb-5">
-              <ZekariMark size={46} draw={drawIntro} />
-            </div>
-            <h3 className="gate-intro-title text-balance text-[clamp(1.875rem,3.15vw,2.75rem)] font-medium leading-[1.12] text-ink">
-              <span>{t.chat.emptyTitle}</span>
+        {!hasTimeline ? (
+          <div className="mx-auto flex min-h-full max-w-[37rem] flex-col items-start justify-center px-5 py-7 sm:px-8">
+            <h3 className="max-w-[19ch] text-balance text-[clamp(1.875rem,3.15vw,2.75rem)] font-medium leading-[1.12] text-ink">
+              {t.chat.emptyTitle}
             </h3>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-secondary sm:text-base">
-              {needsMandate ? t.chat.emptyNoMandate : t.chat.emptyWithMandate}
+              {mandateReady && needsMandate ? t.chat.emptyNoMandate : t.chat.emptyWithMandate}
             </p>
             {needsMandate && mandateReady && (
               <button type="button" onClick={onShowMandate} className="ui-button ui-primary mt-4">
@@ -173,20 +168,6 @@ export function Chat({
                 <WorkspaceIcon name="arrow" size={17} />
               </button>
             )}
-            <div className="mt-5 w-full divide-y divide-line border-y border-line">
-              {t.chat.quickPrompts.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  disabled={streaming || paused}
-                  onClick={() => send(prompt)}
-                  className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md py-2.5 pl-1 pr-2 text-left text-sm text-secondary transition-colors enabled:hover:bg-recess enabled:hover:text-ink disabled:opacity-50"
-                >
-                  {prompt}
-                  <WorkspaceIcon name="arrow" size={17} />
-                </button>
-              ))}
-            </div>
           </div>
         ) : (
           <div className="mx-auto max-w-[48rem] space-y-6 px-4 py-5 sm:px-7 sm:py-7">
@@ -220,7 +201,7 @@ export function Chat({
                 call.result && !call.result.ok ? [{ id: call.id, ...call.result.blocked }] : [],
               ) ?? [];
               const isLatest = turn.id === lastTurn?.id;
-              const visibleBlocks = blockedCalls.filter(({ code }) => !isLatest || code !== "NEEDS_APPROVAL" || !hasPendingRequest);
+              const visibleBlocks = blockedCalls.filter(({ code }) => !isLatest || code !== "NEEDS_APPROVAL" || pendingCount === 0);
 
               return (
                 <div key={turn.id} className="space-y-3">
@@ -244,7 +225,13 @@ export function Chat({
                   {turn.picks && turn.picks.length > 0 && (
                     <div className="space-y-2">
                       {turn.picks.map((cart) => (
-                        <PickCard key={cart.order_id} cart={cart} order={ordersById[cart.order_id]} onOpenOrder={onOpenOrder} />
+                        <PickCard
+                          key={cart.order_id}
+                          cart={cart}
+                          order={ordersById[cart.order_id]}
+                          blockedAfterApproval={blockedAfterApproval.has(cart.order_id)}
+                          onOpenOrder={onOpenOrder}
+                        />
                       ))}
                     </div>
                   )}
@@ -277,12 +264,11 @@ export function Chat({
                 </div>
               );
             })}
-            {error && error !== lastTurn?.error && errorRow(error, true)}
             {pendingRequest}
-            {streaming && (
-              <div role="status" className="agent-working flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink">
-                <GateTrace />
-                <span className="gate-trace-label">{t.workspace.checking}</span>
+            {streaming && (!waitingForOwner || pendingCount === 0) && (
+              <div role="status" className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-1 text-sm font-medium text-secondary">
+                {checkingPayment && <GateRoute key={activeCall?.id} state="checking" animate />}
+                <span>{workingText}</span>
               </div>
             )}
           </div>

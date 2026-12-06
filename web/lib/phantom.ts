@@ -1,5 +1,4 @@
 import { Transaction } from "@solana/web3.js";
-import { canonicalJson, type MandateParams } from "@zekari/shared";
 
 export type PhantomPublicKey = {
   toBase58(): string;
@@ -13,10 +12,6 @@ export type PhantomProvider = {
   connect(opts?: { onlyIfTrusted?: boolean }): Promise<{ publicKey: PhantomPublicKey }>;
   disconnect(): Promise<void>;
   signTransaction<T>(transaction: T): Promise<T>;
-  signMessage?(
-    message: Uint8Array,
-    display?: "utf8" | "hex",
-  ): Promise<{ signature: Uint8Array; publicKey?: PhantomPublicKey }>;
   on?(event: "connect" | "disconnect" | "accountChanged", handler: (...args: unknown[]) => void): void;
   off?(event: "connect" | "disconnect" | "accountChanged", handler: (...args: unknown[]) => void): void;
   removeListener?(
@@ -91,29 +86,6 @@ export async function signApprovalTransaction(txBase64: string): Promise<string>
   const signed = await provider.signTransaction(tx);
   const raw = signed.serialize({ requireAllSignatures: false });
   return bytesToBase64(raw);
-}
-
-/**
- * Signs the AP2-style IntentMandate payload with `window.phantom.solana.signMessage`.
- */
-export async function signMandateIntent(
-  params: MandateParams,
-): Promise<{ signature: string; owner: string }> {
-  const provider = getPhantomProvider();
-  if (!provider) {
-    throw new Error("Phantom საფულე ვერ მოიძებნა.");
-  }
-  if (!provider.isConnected || !provider.publicKey) {
-    await provider.connect();
-  }
-  if (!provider.signMessage) {
-    throw new Error("Phantom-ის ეს ვერსია არ უჭერს მხარს signMessage-ს.");
-  }
-
-  const payload = `Zekari IntentMandate\n${canonicalJson(params)}`;
-  const { signature, publicKey } = await provider.signMessage(new TextEncoder().encode(payload), "utf8");
-  const owner = (publicKey ?? provider.publicKey)?.toBase58() ?? "";
-  return { signature: bytesToBase64(signature), owner };
 }
 
 export function shortAddress(address: string): string {

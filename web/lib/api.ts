@@ -2,9 +2,11 @@ import {
   PORTS,
   type AgentEvent,
   type Approval,
+  type AuditEntry,
   type EscrowState,
   type Mandate,
   type MandateParams,
+  type Order,
   type OrderStatus,
   type RefundVerdict,
   type ToolResult,
@@ -33,12 +35,11 @@ export type DemoSettings = {
 };
 
 async function gatewayFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const signal = init?.signal
-    ? AbortSignal.any([init.signal, AbortSignal.timeout(REQ_TIMEOUT_MS)])
-    : AbortSignal.timeout(REQ_TIMEOUT_MS);
+  const signal = init?.signal ?? AbortSignal.timeout(REQ_TIMEOUT_MS);
 
   const res = await fetch(`${GATEWAY_URL}${path}`, {
     ...init,
+    cache: "no-store",
     headers: {
       "content-type": "application/json",
       ...(init?.headers ?? {}),
@@ -49,9 +50,10 @@ async function gatewayFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
     try {
-      const data = (await res.json()) as { error?: unknown; blocked?: { code?: string; reason?: string } };
-      if (data?.blocked?.reason) {
-        msg = `${data.blocked.code ?? "BLOCKED"}: ${data.blocked.reason}`;
+      const data = (await res.json()) as { error?: unknown; blocked?: { code?: string; reason?: string }; result?: ToolResult };
+      const blocked = data?.blocked ?? (data?.result?.ok === false ? data.result.blocked : undefined);
+      if (blocked?.reason) {
+        msg = [blocked.code, blocked.reason].filter(Boolean).join(": ");
       } else if (typeof data?.error === "string") {
         msg = data.error;
       }
@@ -89,8 +91,8 @@ export function revokeMandate(): Promise<{ mandate: Mandate | null; tx: string }
   });
 }
 
-export function getPendingApprovals(): Promise<Approval[]> {
-  return gatewayFetch<Approval[]>("/approvals?status=pending");
+export function getApprovals(): Promise<Approval[]> {
+  return gatewayFetch<Approval[]>("/approvals");
 }
 
 export function buildApprovalTx(
@@ -121,8 +123,19 @@ export function decideApproval(
   );
 }
 
-export function verifyAudit(): Promise<{ ok: boolean; broken: number | null }> {
-  return gatewayFetch<{ ok: boolean; broken: number | null }>("/audit/verify");
+export async function verifyAudit(): Promise<{ ok: boolean; broken: number | null }> {
+  const result = await gatewayFetch<{ ok: boolean; broken: AuditEntry | null }>("/audit/verify");
+  return { ok: result.ok, broken: result.broken?.seq ?? null };
+}
+
+export async function getOrder(orderId: string, signal: AbortSignal): Promise<Order | null> {
+  const res = await fetch("/api/orders/" + encodeURIComponent(orderId), {
+    cache: "no-store",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(22_000)]),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error("Order lookup failed");
+  return await res.json() as Order;
 }
 
 export function getEscrow(orderId: string): Promise<{ state: EscrowState; amount: number } | null> {
@@ -217,19 +230,8 @@ export async function streamAgent(
     signal,
   });
 
-  if (!res.ok) {
-    let errText = `აგენტის შეცდომა (HTTP ${res.status})`;
-    try {
-      const data = (await res.json()) as { error?: string };
-      if (data?.error) errText = data.error;
-    } catch {
-      // keep default
-    }
-    throw new Error(errText);
-  }
-
-  if (!res.body) {
-    throw new Error("აგენტის სტრიმი ცარიელია");
+  if (!res.ok || !res.body) {
+    throw new Error("unavailable");
   }
 
   const reader = res.body.getReader();
@@ -268,7 +270,7 @@ export async function streamAgent(
     if (!sawTerminal && !signal?.aborted) {
       onEvent({
         type: "error",
-        message: "აგენტის კავშირი მოულოდნელად გაწყდა. გთხოვთ სცადოთ თავიდან.",
+        message: "interrupted",
       });
     }
   } finally {

@@ -53,12 +53,15 @@ export function SubpageHeader({ active }: { active: Exclude<RouteKey, "shop"> })
         <div
           className="inline-flex items-center rounded-md border border-ink/20 bg-surface p-0.5 text-[11px] font-bold"
           role="group"
-          aria-label="Language"
+          aria-label={t.workspace.language}
         >
           <button
             type="button"
+            lang="ka"
+            aria-label="ქართული"
+            aria-pressed={lang === "ka"}
             onClick={() => setLang("ka")}
-            className={`rounded-md px-2 py-0.5 transition ${
+            className={`rounded-md min-h-9 min-w-10 px-2 transition ${
               lang === "ka" ? "bg-ink text-inverse" : "text-muted hover:text-ink"
             }`}
           >
@@ -66,8 +69,11 @@ export function SubpageHeader({ active }: { active: Exclude<RouteKey, "shop"> })
           </button>
           <button
             type="button"
+            lang="en"
+            aria-label="English"
+            aria-pressed={lang === "en"}
             onClick={() => setLang("en")}
-            className={`rounded-md px-2 py-0.5 transition ${
+            className={`rounded-md min-h-9 min-w-10 px-2 transition ${
               lang === "en" ? "bg-ink text-inverse" : "text-muted hover:text-ink"
             }`}
           >
