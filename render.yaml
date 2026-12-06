@@ -11,7 +11,7 @@ services:
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
-        value: "22.13.0"
+        value: "24.14.1" # 22.13 can't load @anchor-lang/core's named exports (BN) from ESM
       - key: MOCK_CHAIN
         value: "true"
       - key: DEMO_OWNER
