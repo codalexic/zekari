@@ -15,31 +15,31 @@ Don't edit: `web/`, `merchants/`, `program/`, or Khatia's gateway files (`rails/
 
 ## Gate 1: MVP on mock chain
 
-- [ ] **A1 + A2 first, merge within ~1 hour.** This unblocks Khatia.
+- [ ] #3 **A1 + A2 first, merge within ~1 hour.** This unblocks Khatia.
   - `chain/index.ts`: the `Vault` interface + `VaultError` (PLAN A1), and the map from program errors to block codes.
   - `chain/mock.ts`: same checks and order as the program (PLAN C2), fake `MOCK_` signatures.
   - `state.ts`: `carts`, `orders`, `approvals`, and `settings = { shield: process.env.SHIELD !== "off", declineNextTbc: false }`. Khatia reads and writes `settings`.
   - Also export `auditHead()` from `audit.ts` (the last row's hash, or genesis).
-- [ ] **Make `screen()` in `tools.ts` async now:** `await Promise.all(products.map(async p => shield(p)))`. Then Khatia can make `shield()` async without touching your file.
-- [ ] **A3** mandate routes: `POST /mandates`, `GET /mandates/current`, `GET /mandates/:id`, `POST /mandates/revoke`.
-- [ ] **A4** tools: `get_mandate`; `checkout` stores the cart and refuses quarantined products; `pay` (all 8 steps in PLAN A4, Shield on/off); `wait_for_approval` (45 s long-poll, then `pending`); `track_order`.
+- [ ] #4 **Make `screen()` in `tools.ts` async now:** `await Promise.all(products.map(async p => shield(p)))`. Then Khatia can make `shield()` async without touching your file.
+- [ ] #5 **A3** mandate routes: `POST /mandates`, `GET /mandates/current`, `GET /mandates/:id`, `POST /mandates/revoke`.
+- [ ] #6 **A4** tools: `get_mandate`; `checkout` stores the cart and refuses quarantined products; `pay` (all 8 steps in PLAN A4, Shield on/off); `wait_for_approval` (45 s long-poll, then `pending`); `track_order`.
   - The TBC branch of `pay` calls `charge()` from `gateway/src/rails/tbc.ts` (Khatia). If it isn't merged yet, put a one-line stub there and tell Khatia.
   - After funding, POST `MERCHANTS_URL/ucp/orders/:id/confirm` (5 s timeout, fire and forget).
-- [ ] **A6** approvals: `GET /approvals`, `POST /approvals/:id/decision` (mock / DEMO_OWNER path).
-- [ ] **A10** `scripts/smoke.ts`: the whole demo through MCP + HTTP, no LLM. Add `"smoke": "tsx scripts/smoke.ts"` to the root `package.json`.
+- [ ] #7 **A6** approvals: `GET /approvals`, `POST /approvals/:id/decision` (mock / DEMO_OWNER path).
+- [ ] #8 **A10** `scripts/smoke.ts`: the whole demo through MCP + HTTP, no LLM. Add `"smoke": "tsx scripts/smoke.ts"` to the root `package.json`.
 
 ## Gate 2: real product
 
-- [ ] **E2** `PaymentMandate` (add the type to shared, a small PR of its own), returned by `pay` and `track_order`. `anchor_tx` on audit rows.
-- [ ] **C6 with Khatia:** `chain/solana.ts` implements `Vault` against her deployed program (IDL in `program/idl/`). Memo with the audit head on every pay and refund. 15 s RPC timeout.
-- [ ] `POST /approvals/:id/build`: a fresh pay tx with the owner as required signer, for Phantom (B5).
-- [ ] **E1** your failure paths: RPC down → TIMEOUT (the agent can switch rail); approval timeout → APPROVAL_REJECTED.
-- [ ] `pnpm smoke` green with `MOCK_CHAIN=false`.
+- [ ] #9 **E2** `PaymentMandate` (add the type to shared, a small PR of its own), returned by `pay` and `track_order`. `anchor_tx` on audit rows.
+- [ ] #10 **C6 with Khatia:** `chain/solana.ts` implements `Vault` against her deployed program (IDL in `program/idl/`). Memo with the audit head on every pay and refund. 15 s RPC timeout.
+- [ ] #11 `POST /approvals/:id/build`: a fresh pay tx with the owner as required signer, for Phantom (B5).
+- [ ] #12 **E1** your failure paths: RPC down → TIMEOUT (the agent can switch rail); approval timeout → APPROVAL_REJECTED.
+- [ ] #13 `pnpm smoke` green with `MOCK_CHAIN=false`.
 
 ## Gate 3: depth
 
-- [ ] **W2** `GET /verify/:order_id`: recompute the audit chain for the order's rows and compare each `anchor_tx` Memo on-chain with the row's chain head. Return `{ ok, rows, broken_at? }`.
-- [ ] **W3** `scripts/attacks.ts` + `POST /redteam/run { shield: boolean }`: the attack list in PLAN §10 W3, each one a direct gateway call (not the LLM). Returns `{ attack, blocked_by: "shield" | "chain" | null }[]`.
+- [ ] #14 **W2** `GET /verify/:order_id`: recompute the audit chain for the order's rows and compare each `anchor_tx` Memo on-chain with the row's chain head. Return `{ ok, rows, broken_at? }`.
+- [ ] #15 **W3** `scripts/attacks.ts` + `POST /redteam/run { shield: boolean }`: the attack list in PLAN §10 W3, each one a direct gateway call (not the LLM). Returns `{ attack, blocked_by: "shield" | "chain" | null }[]`.
 
 ## You provide (others build on these)
 

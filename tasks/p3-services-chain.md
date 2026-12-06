@@ -17,30 +17,30 @@ Don't edit: `web/`, or Alex's gateway files (`chain/`, `state.ts`, `pay.ts`, `to
 ## Gate 1: MVP on mock chain
 
 These don't need Alex's code, so start here:
-- [ ] **D1** merchants: keep carts after checkout; `POST /ucp/orders/:id/confirm` checks `GATEWAY_URL/escrow/:id`; courier timers (`COURIER_AUTO`) + `POST /demo/courier/:id/:event`.
-- [ ] **A5** `rails/tbc.ts`: `charge()` with decline-next, the bank **callback** to `/webhooks/tbc`, and `refund()` (PLAN A5). Merge `charge()` early, Alex calls it.
+- [ ] #28 **D1** merchants: keep carts after checkout; `POST /ucp/orders/:id/confirm` checks `GATEWAY_URL/escrow/:id`; courier timers (`COURIER_AUTO`) + `POST /demo/courier/:id/:event`.
+- [ ] #29 **A5** `rails/tbc.ts`: `charge()` with decline-next, the bank **callback** to `/webhooks/tbc`, and `refund()` (PLAN A5). Merge `charge()` early, Alex calls it.
 
 These need Alex's `Vault` + `state.ts` (A1/A2, first hour):
-- [ ] **A7** `routes/webhooks.ts`: `GET /escrow/:order_id`, `POST /webhooks/courier` (delivered → `confirmDelivery` → refund window timer → `release`), `POST /webhooks/merchant`, `POST /webhooks/tbc`.
-- [ ] **A9** `routes/demo.ts`: shield on/off, decline-next, reset, hijack, "merchant didn't ship".
-- [ ] **D2 (manual part)** `routes/refunds.ts`: `POST /refunds { order_id, manual: true }` → refund. Vision comes in Gate 2.
-- [ ] **D4** README: run instructions + every `// MOCK:` item.
+- [ ] #30 **A7** `routes/webhooks.ts`: `GET /escrow/:order_id`, `POST /webhooks/courier` (delivered → `confirmDelivery` → refund window timer → `release`), `POST /webhooks/merchant`, `POST /webhooks/tbc`.
+- [ ] #31 **A9** `routes/demo.ts`: shield on/off, decline-next, reset, hijack, "merchant didn't ship".
+- [ ] #32 **D2 (manual part)** `routes/refunds.ts`: `POST /refunds { order_id, manual: true }` → refund. Vision comes in Gate 2.
+- [ ] #33 **D4** README: run instructions + every `// MOCK:` item.
 
 ## Gate 2: real product (start the program as soon as Gate 1 tasks are merged)
 
-- [ ] **C1–C4** `probo_vault` in **Solana Playground** (beta.solpg.io, browser, no local install). Accounts, the shared check function, all 8 instructions, tests in Playground. Deploy to devnet. Commit `program/programs/probo_vault/src/lib.rs` and the IDL to `program/idl/probo_vault.json`.
-- [ ] **C5** `scripts/setup-devnet.ts`: keypairs, airdrop, mGEL mint (2 decimals), merchant ATAs, prints `.env` lines.
-- [ ] **C6 with Alex:** hand him the program ID + IDL, pair on `chain/solana.ts`.
-- [ ] **E2** on real chain, `/ucp/orders/:id/confirm` reads the Escrow PDA directly.
-- [ ] **A8** Haiku classifier + async `shield()` in `firewall.ts`: cache, pre-warm, 4 s timeout, regex fallback.
-- [ ] **D2 (vision)** Sonnet vision verdict, auto-refund rule, dispute otherwise.
-- [ ] **E1** your failure paths: merchant never ships → refund after the deadline; low-confidence photo → dispute.
+- [ ] #34 **C1–C4** `probo_vault` in **Solana Playground** (beta.solpg.io, browser, no local install). Accounts, the shared check function, all 8 instructions, tests in Playground. Deploy to devnet. Commit `program/programs/probo_vault/src/lib.rs` and the IDL to `program/idl/probo_vault.json`.
+- [ ] #35 **C5** `scripts/setup-devnet.ts`: keypairs, airdrop, mGEL mint (2 decimals), merchant ATAs, prints `.env` lines.
+- [ ] #36 **C6 with Alex:** hand him the program ID + IDL, pair on `chain/solana.ts`.
+- [ ] #37 **E2** on real chain, `/ucp/orders/:id/confirm` reads the Escrow PDA directly.
+- [ ] #38 **A8** Haiku classifier + async `shield()` in `firewall.ts`: cache, pre-warm, 4 s timeout, regex fallback.
+- [ ] #39 **D2 (vision)** Sonnet vision verdict, auto-refund rule, dispute otherwise.
+- [ ] #40 **E1** your failure paths: merchant never ships → refund after the deadline; low-confidence photo → dispute.
 
 ## Gate 3: depth
 
-- [ ] **W4** `routes/disputes.ts`: list disputes with photo, order, audit rows and verdict; `POST /disputes/:id/decision { refund | release }` signs on-chain.
-- [ ] **W5** merchant dashboard: `GET /merchant/:shop/orders` in merchants + a simple page; CSV catalog upload that becomes searchable through MCP.
-- [ ] **W6** `scripts/eval.ts`: 20 user requests against the live agent route; success rate, tool calls, latency, cost; table into README.
+- [ ] #41 **W4** `routes/disputes.ts`: list disputes with photo, order, audit rows and verdict; `POST /disputes/:id/decision { refund | release }` signs on-chain.
+- [ ] #42 **W5** merchant dashboard: `GET /merchant/:shop/orders` in merchants + a simple page; CSV catalog upload that becomes searchable through MCP.
+- [ ] #43 **W6** `scripts/eval.ts`: 20 user requests against the live agent route; success rate, tool calls, latency, cost; table into README.
 
 ## You provide
 
