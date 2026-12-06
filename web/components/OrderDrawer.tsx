@@ -108,10 +108,12 @@ export function OrderDrawer({
     const dialog = dialogRef.current;
     if (!open || !dialog) return;
     const trigger = document.activeElement;
+    dialog.inert = false;
     dialog.showModal();
 
     return () => {
       dialog.close();
+      dialog.inert = true;
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, [open]);
@@ -142,7 +144,8 @@ export function OrderDrawer({
   }, [targetId]);
 
   useEffect(() => {
-    if (!open || !selected) {
+    if (!open) return;
+    if (!selected) {
       setEscrow(null);
       setEscrowError(null);
       return;
@@ -168,8 +171,6 @@ export function OrderDrawer({
       cancelled = true;
     };
   }, [open, selected?.order_id, selected?.status, escrowNonce]);
-
-  if (!open) return null;
 
   const timelineSteps: { key: TimelineKey; label: string; sub: string }[] = [
     { key: "funded", label: t.drawer.steps.fundedTitle, sub: t.drawer.steps.fundedSub },
@@ -310,7 +311,7 @@ export function OrderDrawer({
         onClose();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (open && event.target === event.currentTarget) onClose();
       }}
       className="order-drawer fixed inset-y-0 left-auto right-0 m-0 h-full max-h-dvh w-full max-w-lg overflow-hidden border-l border-line bg-surface p-0 text-ink shadow-xl"
     >

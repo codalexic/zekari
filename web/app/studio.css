@@ -760,23 +760,58 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .studio-dock-lens {
-    transition: transform 455ms cubic-bezier(.22, .95, .23, 1);
-    transition-timing-function: linear(0, .502 18%, .859 39%, .99 58%, 1.013 72%, 1.004 90%, 1);
+    transition: transform 360ms var(--motion-settle);
+    transition-timing-function: linear(0, .178 8.3%, .47 16.7%, .706 25%, .858 33.3%, .942 41.7%, .982 50%, .999 58.3%, 1.004 70%, 1.003 83%, 1);
   }
-  .studio-view:not([hidden]) { animation: studio-view-arrive 280ms var(--studio-ease) both; }
-  .studio-menu[open] .studio-menu-sheet { animation: studio-sheet-arrive 250ms var(--studio-ease) both; }
-  .studio-primary, .studio-submit { transition: transform 190ms var(--studio-ease), box-shadow 190ms var(--studio-ease); }
-  .studio-primary:not(:disabled):active, .studio-submit:not(:disabled):active { transform: translateY(1px) scale(.968); }
-  .decision-result { animation: studio-decision-arrive 300ms var(--studio-ease) both; }
-  .authority-meter > span { transition: width 480ms var(--studio-ease); }
-  .order-drawer[open] { animation: studio-receipt-arrive 380ms var(--studio-ease) both; }
+  .studio-view:not([hidden]) { animation: studio-view-arrive 215ms var(--motion-settle) both; }
+  .studio-menu[open] .studio-menu-sheet { animation: studio-sheet-arrive 225ms var(--motion-settle) both; }
+  .studio-primary, .studio-submit { transition: transform 175ms var(--motion-settle), box-shadow 175ms var(--motion-settle); }
+  .studio-primary:not(:disabled):active, .studio-submit:not(:disabled):active {
+    transform: translateY(1px) scale(.982);
+    transition-duration: 95ms;
+  }
+  .decision-result:not([data-motion]) { animation: studio-decision-arrive 240ms var(--motion-settle) both; }
+  .authority-meter > span { transition: width 340ms var(--motion-settle); }
+  .order-drawer[open] { animation: studio-receipt-arrive 340ms var(--motion-settle) both; }
+
+  @supports (transition-behavior: allow-discrete) and (overlay: auto) {
+    .order-drawer {
+      --receipt-travel: min(12vw, 3.5rem);
+      opacity: 0;
+      transform: translateX(var(--receipt-travel)) scale(.985);
+      transform-origin: right center;
+      transition: transform 345ms var(--motion-settle), opacity 235ms ease-out,
+        display 345ms allow-discrete, overlay 345ms allow-discrete;
+    }
+    .order-drawer[open] {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+      animation: none;
+    }
+    .order-drawer:not([open]), .order-drawer:not([open])::backdrop { pointer-events: none; }
+    .order-drawer::backdrop {
+      background: rgb(12 17 15 / .42);
+      opacity: 0;
+      transition: opacity 230ms ease-out, display 345ms allow-discrete, overlay 345ms allow-discrete;
+      animation: none;
+    }
+    .order-drawer[open]::backdrop { opacity: 1; }
+
+    @starting-style {
+      .order-drawer[open] {
+        opacity: 0;
+        transform: translateX(var(--receipt-travel)) scale(.985);
+      }
+      .order-drawer[open]::backdrop { opacity: 0; }
+    }
+  }
 }
 @keyframes studio-view-arrive {
-  from { opacity: .56; transform: translateY(8px); }
+  from { opacity: .86; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes studio-sheet-arrive {
-  from { opacity: .4; transform: translateY(-7px) scale(.962); }
+  from { opacity: .72; transform: translateY(-4px) scale(.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes studio-decision-arrive {
@@ -941,9 +976,12 @@
   html[data-payment-transition] [data-payment-handoff] { view-transition-name: payment-optic; }
   html[data-payment-transition]::view-transition { pointer-events: none; }
   html[data-payment-transition]::view-transition-group(payment-optic) {
-    animation-duration: 395ms;
-    animation-timing-function: cubic-bezier(.21, .85, .31, 1);
+    animation-duration: 345ms;
+    animation-timing-function: var(--motion-settle);
   }
-  html[data-payment-transition]::view-transition-old(payment-optic) { animation-duration: 190ms; }
-  html[data-payment-transition]::view-transition-new(payment-optic) { animation-duration: 240ms; }
+  html[data-payment-transition]::view-transition-old(payment-optic),
+  html[data-payment-transition]::view-transition-new(payment-optic) {
+    animation-duration: inherit;
+    animation-timing-function: linear;
+  }
 }

@@ -81,6 +81,7 @@ type ApprovalNotice = {
   orderId?: string;
   approvalId?: string;
   decision?: "allow" | "block";
+  motion?: "handoff" | "arrive";
 };
 
 export function ZekariWorkspace({ demoOwner, initialView }: { demoOwner: boolean; initialView: WorkspaceView }) {
@@ -453,29 +454,33 @@ export function ZekariWorkspace({ demoOwner, initialView }: { demoOwner: boolean
 
   async function showApprovalResult(notice: ApprovalNotice) {
     const screen = document.getElementById("view-approvals");
-    const optic = screen?.querySelector("[data-payment-handoff]");
     const root = document.documentElement;
-    const canTransition = notice.decision && !screen?.hidden && screen?.scrollTop === 0 && optic &&
-      !root.dataset.paymentTransition &&
-      document.visibilityState === "visible" && typeof document.startViewTransition === "function" &&
+    const canAnimate = notice.decision && screen && !screen.hidden &&
+      document.visibilityState === "visible" &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    if (!canTransition) {
-      setApprovalNotice(notice);
+    const settled: ApprovalNotice = canAnimate ? { ...notice, motion: "arrive" } : notice;
+    if (!canAnimate || screen.scrollTop !== 0 || !screen.querySelector("[data-payment-handoff]") ||
+        root.dataset.paymentTransition || typeof document.startViewTransition !== "function") {
+      setApprovalNotice(settled);
       return;
     }
 
     root.dataset.paymentTransition = "true";
     try {
       const transition = document.startViewTransition(() => {
-        flushSync(() => setApprovalNotice(notice));
+        flushSync(() => setApprovalNotice({ ...notice, motion: "handoff" }));
       });
-      const clearTransition = () => { delete root.dataset.paymentTransition; };
-      void transition.finished.then(clearTransition, clearTransition);
+      const settleOptic = () => {
+        delete root.dataset.paymentTransition;
+        setApprovalNotice((current) => current?.approvalId === notice.approvalId && current?.motion === "handoff"
+          ? settled
+          : current);
+      };
+      void transition.finished.then(settleOptic, settleOptic);
       await transition.updateCallbackDone;
     } catch {
       delete root.dataset.paymentTransition;
-      setApprovalNotice(notice);
+      setApprovalNotice(settled);
     }
   }
 
@@ -864,10 +869,6 @@ export function ZekariWorkspace({ demoOwner, initialView }: { demoOwner: boolean
     setPaused(!paused);
   }
 
-  const resultAnimation = paymentEntries.some((entry) =>
-    entry.seq === animatedDecisionSeq && entry.order_id === approvalNotice?.orderId,
-  );
-
   return (
     <div className="studio-frame">
       <TopBar view={view} onNavigate={navigateTo} pendingCount={pendingApprovals.length}
@@ -891,13 +892,14 @@ export function ZekariWorkspace({ demoOwner, initialView }: { demoOwner: boolean
           </div>
           <div className="approval-inbox">
             {approvalNotice && (
-              <div className="decision-result" data-state={approvalNotice.decision} key={approvalNotice.orderId ?? approvalNotice.message}>
+              <div className="decision-result" data-state={approvalNotice.decision} data-motion={approvalNotice.motion}
+                key={approvalNotice.orderId ?? approvalNotice.message}>
                 <p ref={approvalNoticeRef} tabIndex={-1} role={approvalNotice.error ? "alert" : "status"}>
                   {approvalNotice.message}
                 </p>
                 {approvalNotice.decision && (
-                  <span className="payment-optic" data-payment-handoff>
-                    <GateRoute state={approvalNotice.decision} animate={resultAnimation} />
+                  <span className="payment-optic" data-payment-handoff={approvalNotice.motion === "handoff" || undefined}>
+                    <GateRoute state={approvalNotice.decision} settlement={approvalNotice.motion} />
                   </span>
                 )}
                 {approvalNotice.orderId && (

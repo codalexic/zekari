@@ -15,15 +15,27 @@ const routes = {
   },
 } as const;
 
+const outcomesFromHold = {
+  block: "M52 19C57 19 57 29 52 29",
+  allow: "M52 19C59 19 62 22 69 22S81 19 86 19C95 19 99 12 111 12H119",
+};
+
 export function GateRoute({
   state,
   animate = false,
+  settlement,
 }: {
   state: keyof typeof routes;
   animate?: boolean;
+  settlement?: "handoff" | "arrive";
 }) {
   const id = useId();
   const route = routes[state];
+  const transferring = settlement === "handoff";
+  const path = settlement && (state === "allow" || state === "block")
+    ? outcomesFromHold[state]
+    : route.path;
+  const moving = animate || settlement === "arrive";
   const glassId = id + "-glass";
   const edgeId = id + "-edge";
   const apertureId = id + "-aperture";
@@ -31,8 +43,9 @@ export function GateRoute({
   return (
     <svg
       className="gate-route"
-      data-state={state}
-      data-animate={animate || undefined}
+      data-state={transferring ? "approval" : state}
+      data-animate={moving || undefined}
+      data-settlement={settlement}
       width="132"
       height="42"
       viewBox="0 0 132 42"
@@ -63,15 +76,16 @@ export function GateRoute({
         <path className="gate-lens-specular" d="M58 17C58 10 63 6.5 69 6.5C72 6.5 74.5 7.2 76.5 9" />
         <path className="gate-lens-caustic" d="M80 23v6.5c-3-.8-5.5-1.3-8.5-1.3" />
       </g>
-      <path className="gate-route-line" pathLength="1" d={route.path} />
-      {animate && (
+      {settlement && <path className="gate-route-lead" d={routes.approval.path} />}
+      {!transferring && <path className="gate-route-line" pathLength="1" d={path} />}
+      {moving && (
         <>
-          <path className="gate-route-pulse" pathLength="1" d={route.path} />
-          <path className="gate-route-pulse-core" pathLength="1" d={route.path} />
+          <path className="gate-route-pulse" pathLength="1" d={path} />
+          <path className="gate-route-pulse-core" pathLength="1" d={path} />
         </>
       )}
       <circle cx="9" cy="26" r="2.25" className="gate-route-origin" />
-      <g className="gate-route-end">
+      <g className="gate-route-end" visibility={transferring ? "hidden" : undefined}>
         {state === "block" && <rect x={route.x - 2.75} y={route.y - 2.75} width="5.5" height="5.5" rx="1" />}
         {state === "approval" && <path d="M48.5 16.5v5m4-5v5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />}
         {state === "allow" && <circle cx={route.x} cy={route.y} r="3" />}

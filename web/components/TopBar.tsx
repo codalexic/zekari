@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MOCK_CHAIN } from "@/lib/api";
 import { WorkspaceIcon } from "./WorkspaceIcon";
 import { ZekariMark } from "./ZekariMark";
@@ -45,7 +45,7 @@ export function TopBar({
   const opticRef = useRef<HTMLSpanElement>(null);
   const previousView = useRef(view);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previous = previousView.current;
     previousView.current = view;
     const optic = opticRef.current;
@@ -56,11 +56,10 @@ export function TopBar({
     const currentShape = window.getComputedStyle(optic).transform;
     optic.getAnimations().forEach((animation) => animation.cancel());
     optic.animate([
-      { transform: currentShape, offset: 0 },
-      { transform: "scale(" + (1.105 + distance * .027) + ", .91)", offset: .24 },
-      { transform: "scale(.978, 1.027)", offset: .68 },
-      { transform: "scale(1, 1)", offset: 1 },
-    ], { duration: 455, easing: "cubic-bezier(.22,.72,.25,1)" });
+      { transform: currentShape, easing: "ease-out" },
+      { transform: "scale(" + (1.025 + distance * .012) + ", .975)", offset: .26, easing: "ease-out" },
+      { transform: "scale(1, 1)" },
+    ], { duration: 360 });
   }, [view]);
 
 
