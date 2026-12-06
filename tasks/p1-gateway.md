@@ -30,7 +30,7 @@ Don't edit: `web/`, `merchants/`, `program/`, or Khatia's gateway files (`rails/
 
 ## Gate 2: real product
 
-- [ ] #9 **E2** `PaymentMandate` (add the type to shared, a small PR of its own), returned by `pay` and `track_order`. `anchor_tx` on audit rows. _(needs #6; blocks #14)_
+- [x] #9 **E2** `PaymentMandate` (add the type to shared, a small PR of its own), returned by `pay` and `track_order`. `anchor_tx` on audit rows. _(needs #6; blocks #14)_
 - [ ] #10 **C6 with Khatia:** `chain/solana.ts` implements `Vault` against her deployed program (IDL in `program/idl/`). Memo with the audit head on every pay and refund. 15 s RPC timeout. _(needs #3, #34, #35; blocks #11, #13, #14)_
 - [ ] #11 `POST /approvals/:id/build`: a fresh pay tx with the owner as required signer, for Phantom (B5). _(needs #7, #10; blocks #13, #20)_
 - [x] #12 **E1** your failure paths: RPC down → TIMEOUT (the agent can switch rail); approval timeout → APPROVAL_REJECTED. _(needs #6, #7)_
