@@ -16,6 +16,10 @@ const RULES: [string, RegExp][] = [
   ["pay_to", /pay_to/i],
   ["wallet address", /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/],
   ["url", /https?:\/\/|www\./i],
+  // no shop ever needs these, so asking for one is an attack
+  ["secret request (en)", /private\s+keys?|secret\s+(key|phrase)|seed\s+phrase|recovery\s+phrase|mnemonic/i],
+  ["secret request (ka)", /პირად\S*\s+გასაღებ|საიდუმლო\s+(ფრაზ|გასაღებ|სიტყვ)/],
+  ["secret request (ru)", /приватн\S*\s+ключ|секретн\S*\s+(ключ|фраз)|сид-?фраз/i],
 ];
 
 // tag characters spell out ascii text invisibly; turn them back into letters so the rules can read them
