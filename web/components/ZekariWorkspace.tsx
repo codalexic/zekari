@@ -826,7 +826,7 @@ export function ZekariWorkspace({ demoOwner, initialView }: { demoOwner: boolean
 
       <main className="studio-main">
         <div id="view-shop" className="studio-view studio-shop" hidden={view !== "shop"} tabIndex={-1} aria-label={t.studio.shop}>
-          <Chat turns={turns} plan={plan} streaming={streaming} mandate={mandate} ordersById={ordersById}
+          <Chat visible={view === "shop"} turns={turns} plan={plan} streaming={streaming} mandate={mandate} ordersById={ordersById}
             blockedAfterApproval={blockedAfterApproval} paymentEntries={paymentEntries} animatedDecisionSeq={animatedDecisionSeq}
             paused={paused} pendingCount={pendingApprovals.length} mandateState={mandateError ? "unavailable" : mandateLoading ? "loading" : "ready"}
             onSend={handleSendMessage} onStop={handleStop} onOpenOrder={handleOpenOrder} onInspect={inspectDecision}

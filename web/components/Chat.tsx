@@ -31,10 +31,11 @@ export type ChatTurn = {
 };
 
 export function Chat({
-  turns, plan, streaming, mandate, ordersById, blockedAfterApproval, paymentEntries,
+  visible, turns, plan, streaming, mandate, ordersById, blockedAfterApproval, paymentEntries,
   animatedDecisionSeq, paused, pendingCount, mandateState,
   onSend, onRetryLast, onStop, onOpenOrder, onInspect, onShowMandate, onReviewApprovals,
 }: {
+  visible: boolean;
   turns: ChatTurn[];
   plan: PlanStep[];
   streaming: boolean;
@@ -74,8 +75,8 @@ export function Chat({
 
   useEffect(() => {
     const pane = scroller.current;
-    if (pane?.clientHeight && followLatest.current && firstTurnTime !== undefined) pane.scrollTop = pane.scrollHeight;
-  }, [turns, latestPayment, streaming, firstTurnTime]);
+    if (visible && pane?.clientHeight && followLatest.current && firstTurnTime !== undefined) pane.scrollTop = pane.scrollHeight;
+  }, [visible, turns, plan, latestPayment, streaming, firstTurnTime]);
 
   function jumpToLatest() {
     const pane = scroller.current;
