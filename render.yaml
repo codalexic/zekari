@@ -5,7 +5,8 @@ services:
     name: zekari-gateway
     runtime: node
     plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter "@zekari/gateway..." --filter "@zekari/merchants..."
+    # not corepack: the one in Node 22.13 can't verify npm's new signing keys
+    buildCommand: npx --yes pnpm@10.23.0 install --frozen-lockfile --filter "@zekari/gateway..." --filter "@zekari/merchants..."
     startCommand: sh scripts/start-backend.sh
     healthCheckPath: /health
     envVars:
