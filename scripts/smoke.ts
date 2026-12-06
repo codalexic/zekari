@@ -97,6 +97,11 @@ async function main() {
   const thBag = await tool("checkout", { shop: "techhub", items: [{ sku: "th-bag-02", qty: 1 }] });
   const paidBag = await tool("pay", { order_id: thBag.ok && thBag.data.order_id });
   check("TechHub bag (89 ₾) funded", paidBag.ok && paidBag.data.status === "funded", paidBag);
+  check(
+    "bag PaymentMandate: agent-initiated, no human approval",
+    paidBag.ok && paidBag.data.payment_mandate?.type === "PaymentMandate" && paidBag.data.payment_mandate.human_approved === false,
+    paidBag,
+  );
 
   // 5. approval
   const lap = await tool("checkout", { shop: "techhub", items: [{ sku: "th-lap-07", qty: 1 }] });
@@ -120,6 +125,7 @@ async function main() {
   await http("POST", `${MERCHANTS}/demo/courier/${laptopId}/delivered`);
   const delivered = await waitFor("delivery", () => tool("track_order", { order_id: laptopId }), (r) => r.ok && r.data.status === "delivered");
   check("ASUS delivered, escrow Delivered", delivered.ok && delivered.data.escrow?.state === "Delivered", delivered);
+  check("track_order shows the human-approved PaymentMandate", delivered.ok && delivered.data.payment_mandate?.human_approved === true, delivered);
 
   // 7. jacket
   const jacket = await tool("checkout", { shop: "saxli", items: [{ sku: "sx-jac-01", qty: 1 }] });

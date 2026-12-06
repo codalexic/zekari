@@ -9,7 +9,7 @@ const GENESIS = "0".repeat(64);
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
 type NewEntry = Pick<AuditEntry, "actor" | "action" | "decision"> &
-  Partial<Pick<AuditEntry, "order_id" | "reason">> & { input?: unknown };
+  Partial<Pick<AuditEntry, "order_id" | "reason" | "anchor_tx">> & { input?: unknown };
 
 const listeners = new Set<(e: AuditEntry) => void>();
 export const onAudit = (fn: (e: AuditEntry) => void) => {

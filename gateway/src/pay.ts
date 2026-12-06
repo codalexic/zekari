@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { PORTS, type Approval, type BlockCode, type CartMandate, type Rail, type ToolResult } from "@zekari/shared";
+import { PORTS, type Approval, type BlockCode, type CartMandate, type PaymentMandate, type Rail, type ToolResult } from "@zekari/shared";
 import { audit, auditHead } from "./audit.js";
 import { VaultError, toBlock, vault } from "./chain/index.js";
 import { charge } from "./rails/tbc.js";
@@ -8,7 +8,7 @@ import { approvals, carts, orders, settings } from "./state.js";
 const MERCHANTS = process.env.MERCHANTS_URL || `http://localhost:${PORTS.merchants}`;
 export const APPROVAL_TTL_MS = Number(process.env.APPROVAL_TTL_MS || 5 * 60_000);
 
-export type PayResult = { order_id: string; rail: Rail; tx: string; status: "funded" };
+export type PayResult = { order_id: string; rail: Rail; tx: string; status: "funded"; payment_mandate?: PaymentMandate };
 
 function block(action: string, order_id: string, code: BlockCode, reason: string, input?: unknown): ToolResult<never> {
   audit({ actor: "gateway", action, decision: "block", reason: `${code}: ${reason}`, order_id, input });
@@ -48,7 +48,8 @@ export async function pay(input: { order_id: string; pay_to?: string }, ownerSig
   const cart = carts.get(order_id);
   if (!cart) return block("pay", order_id, "INTERNAL_ERROR", "unknown order, call checkout first", input);
   const order = orders.get(order_id);
-  if (order?.status === "funded" && order.tx) return { ok: true, data: { order_id, rail: cart.rail, tx: order.tx, status: "funded" } };
+  if (order?.status === "funded" && order.tx)
+    return { ok: true, data: { order_id, rail: cart.rail, tx: order.tx, status: "funded", payment_mandate: order.payment_mandate } };
   if (!(Date.parse(cart.expires_at) > Date.now())) return block("pay", order_id, "PRICE_MISMATCH", "cart expired, checkout again", input);
 
   // 2. Shield on: our own copy of the program's checks, with readable reasons
@@ -81,9 +82,12 @@ export async function pay(input: { order_id: string; pay_to?: string }, ownerSig
 
   try {
     let tx: string;
+    let anchor_tx: string | null = null;
     if (cart.rail === "solana-escrow") {
       // 5. Solana escrow
       ({ tx } = await vault.pay({ order_id, amount: cart.total, category: cart.category, cart_hash: cart.cart_hash, merchant, memo: auditHead(), ownerSigned }));
+      // the Memo carries the head before this row, i.e. this row's prev_hash; mock sigs anchor nothing
+      if (!tx.startsWith("MOCK_")) anchor_tx = tx;
     } else {
       // 6. TBC: the budget is counted on-chain first, then the bank charges
       ({ tx } = await vault.recordRailSpend({ order_id, amount: cart.total, category: cart.category, merchant }));
@@ -95,12 +99,21 @@ export async function pay(input: { order_id: string; pay_to?: string }, ownerSig
       }
     }
 
-    // 7. funded
-    if (order) Object.assign(order, { status: "funded", tx });
-    audit({ actor: "gateway", action: "pay", decision: "allow", reason: `${cart.rail} tx=${tx}`, order_id, input });
+    // 7. funded, plus the PaymentMandate (AP2): who paid, how, and whether the owner signed
+    const payment_mandate: PaymentMandate = {
+      type: "PaymentMandate",
+      mandate_id: mandate?.mandate_id ?? "",
+      order_id,
+      rail: cart.rail,
+      agent_initiated: true,
+      human_approved: ownerSigned,
+      tx_sig: tx,
+    };
+    if (order) Object.assign(order, { status: "funded", tx, payment_mandate });
+    audit({ actor: "gateway", action: "pay", decision: "allow", reason: `${cart.rail} tx=${tx}`, order_id, input, anchor_tx });
     confirmAtMerchant(order_id);
     // 8.
-    return { ok: true, data: { order_id, rail: cart.rail, tx, status: "funded" } };
+    return { ok: true, data: { order_id, rail: cart.rail, tx, status: "funded", payment_mandate } };
   } catch (err) {
     // the chain said no; with Shield off this is the only line of defence
     if (err instanceof VaultError && err.code === "NeedsApproval") return requestApproval(cart, input);
