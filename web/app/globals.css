@@ -52,6 +52,7 @@
   --warning: 138 83 0;
   --warning-tint: 251 239 214;
   --duration-fast: 120ms;
+  --workspace-gutter: clamp(1.125rem, 2.35vw, 2.5rem);
   --duration-base: 240ms;
   --ease-out: cubic-bezier(.2, .8, .2, 1);
 }
@@ -91,6 +92,11 @@
     line-height: 1.55;
   }
 
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--muted) / .48) transparent;
+  }
+
   :focus-visible {
     outline: 2px solid rgb(var(--ink));
     outline-offset: 2px;
@@ -111,13 +117,117 @@
 }
 
 @layer components {
+  .ui-button {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-transparent px-3.5 py-2 text-sm font-medium leading-snug;
+    transition-property: color, background-color, border-color, box-shadow;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-out);
+  }
+
+  .ui-button:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  .ui-primary {
+    @apply bg-ink text-inverse;
+  }
+
+  .ui-outline {
+    @apply border-line-strong text-ink;
+  }
+
+  .ui-quiet {
+    @apply text-secondary;
+  }
+
+  .ui-primary:not(:disabled):hover {
+    @apply bg-ink/85;
+  }
+
+  .ui-outline:not(:disabled):hover {
+    @apply bg-recess;
+  }
+
+  .ui-quiet:not(:disabled):hover {
+    @apply bg-recess text-ink;
+  }
+
+  .ui-disclosure {
+    @apply border-t border-line;
+  }
+
+  .ui-disclosure > summary {
+    @apply flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md py-2 text-sm font-medium text-ink;
+  }
+
+  .ui-disclosure > summary::-webkit-details-marker,
+  .workspace-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .ui-disclosure > summary > svg:last-child {
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  .ui-disclosure[open] > summary > svg:last-child {
+    transform: rotate(90deg);
+  }
+
+  .workspace-menu[open] > .workspace-popover {
+    animation: settle-in var(--duration-fast) var(--ease-out) both;
+  }
+
+  .workspace-popover {
+    max-height: min(70dvh, 33rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-shadow: 0 14px 42px rgb(0 0 0 / .16), 0 2px 6px rgb(0 0 0 / .06);
+  }
+
+  .workspace-enter {
+    animation: settle-in var(--duration-base) var(--ease-out) both;
+  }
+
+  .order-drawer[open] {
+    animation: drawer-in var(--duration-base) var(--ease-out) both;
+  }
+
+  .order-drawer::backdrop {
+    background: rgb(12 17 15 / .42);
+    animation: backdrop-in var(--duration-base) var(--ease-out) both;
+  }
+
+  .gate-composer {
+    transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+  }
+
+  .gate-composer:focus-within {
+    border-color: rgb(var(--ink));
+    box-shadow: 0 0 0 2px rgb(var(--ink) / .08);
+  }
+
   .agent-working {
     background: radial-gradient(ellipse at 0 50%, rgb(var(--blush) / .28), transparent 78%);
   }
 }
 
+@keyframes settle-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes drawer-in {
+  from { transform: translateX(18px); opacity: .75; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after {
+  *, ::before, ::after, ::backdrop {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

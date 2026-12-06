@@ -81,6 +81,16 @@ export type Strings = {
   workspace: {
     mandate: string;
     gate: string;
+    navigation: string;
+    more: string;
+    language: string;
+    auditTime: string;
+    intentDetails: string;
+    activity: string;
+    startMandate: string;
+    loadingMandate: string;
+    noReceipts: string;
+    pinLatest: string;
     inspector: string;
     receipts: string;
     passRequest: string;
@@ -481,6 +491,16 @@ export const STRINGS: Record<Lang, Strings> = {
     workspace: {
       mandate: "მანდატი",
       gate: "კარი",
+      navigation: "სამუშაო სივრცე",
+      more: "სხვა მოქმედებები",
+      language: "ენა",
+      auditTime: "დრო",
+      intentDetails: "მანდატის დეტალები",
+      activity: "აგენტის მოქმედებები",
+      startMandate: "მანდატის შექმნა",
+      loadingMandate: "მანდატი იტვირთება…",
+      noReceipts: "ქვითრები ჯერ არ არის.",
+      pinLatest: "ბოლო ჩანაწერზე გადასვლა",
       inspector: "გადახდის დეტალები",
       receipts: "ქვითრები",
       passRequest: "გავლის მოთხოვნა",
@@ -540,7 +560,7 @@ export const STRINGS: Record<Lang, Strings> = {
       stoppedNotice: "პასუხი მომხმარებლის მიერ შეჩერდა.",
       retry: "ხელახლა ცდა",
       noMandateHint: "აგენტის ხარჯვის ლიმიტების დასადგენად ხელი მოაწერე მანდატს.",
-      placeholder: "მაგ: მჭირდება ლეპტოპი პროგრამირებისთვის, i7, 16GB, 1TB...",
+      placeholder: "მისწერე აგენტს",
       stop: "შეჩერება",
       send: "გაგზავნა",
       connErrorFallback: "აგენტთან კავშირი ვერ მოხერხდა",
@@ -898,6 +918,16 @@ export const STRINGS: Record<Lang, Strings> = {
     workspace: {
       mandate: "Mandate",
       gate: "Gate",
+      navigation: "Workspace",
+      more: "More actions",
+      language: "Language",
+      auditTime: "Time",
+      intentDetails: "Mandate details",
+      activity: "Agent activity",
+      startMandate: "Set a mandate",
+      loadingMandate: "Loading mandate…",
+      noReceipts: "No receipts yet.",
+      pinLatest: "Jump to latest",
       inspector: "Inspector",
       receipts: "Receipts",
       passRequest: "Pass request",
@@ -957,7 +987,7 @@ export const STRINGS: Record<Lang, Strings> = {
       stoppedNotice: "Stopped by user.",
       retry: "Retry",
       noMandateHint: "Sign a mandate to set your agent’s spending limits.",
-      placeholder: "e.g. I need a programming laptop, i7, 16GB, 1TB, and a bag...",
+      placeholder: "Message your agent",
       stop: "Stop",
       send: "Send",
       connErrorFallback: "Could not reach the agent route",
@@ -989,9 +1019,9 @@ export const STRINGS: Record<Lang, Strings> = {
       order: "Order",
       items: "Items",
       mode: "Signing mode",
-      reject: "Reject",
+      reject: "Decline",
       signing: "Signing...",
-      approve: "Approve",
+      approve: "Approve once",
       approvePhantom: "Sign with Phantom",
       fallbackDemoOwner: "Approve with server key (DEMO_OWNER fallback)",
       stepBuild: "1/3 Building fresh tx on gateway...",
