@@ -4,17 +4,19 @@
 
 | ვინ | როლი | დავალებები |
 |---|---|---|
-| Alex | P1: gateway-ის ბირთვი | `tasks/p1-gateway.md` · [issues](https://github.com/codalexic/probo/issues?q=is%3Aopen+label%3Aalex) |
-| Gigi | P2: web და აგენტი | `tasks/p2-web.md` · [issues](https://github.com/codalexic/probo/issues?q=is%3Aopen+label%3Agigi) |
-| Khatia | P3: მაღაზიები, სერვისები, ბლოკჩეინი | `tasks/p3-services-chain.md` · [issues](https://github.com/codalexic/probo/issues?q=is%3Aopen+label%3Akhatia) |
+| Alex | P1: gateway-ის ბირთვი | `tasks/p1-gateway.md` · [issues](https://github.com/codalexic/zekari/issues?q=is%3Aopen+label%3Aalex) |
+| Gigi | P2: web და აგენტი | `tasks/p2-web.md` · [issues](https://github.com/codalexic/zekari/issues?q=is%3Aopen+label%3Agigi) |
+| Khatia | P3: მაღაზიები, სერვისები, ბლოკჩეინი | `tasks/p3-services-chain.md` · [issues](https://github.com/codalexic/zekari/issues?q=is%3Aopen+label%3Akhatia) |
+
+> რეპოს სახელი შეიცვალა: `probo` → `zekari`. თუ უკვე დააკლონე, ერთხელ გაუშვი: `git remote set-url origin https://github.com/codalexic/zekari.git`
 
 ## 1. ერთჯერადი მომზადება
 
 PowerShell-ში ბრძანებები **სათითაოდ** გაუშვი (`&&` Windows PowerShell-ში არ მუშაობს):
 
 ```
-git clone https://github.com/codalexic/probo.git
-cd probo
+git clone https://github.com/codalexic/zekari.git
+cd zekari
 npm i -g pnpm@10.23.0
 pnpm i
 cp .env.example .env
@@ -35,7 +37,7 @@ gh auth login
 
 ## 2. დაწყება
 
-გახსენი Claude Code `probo` საქაღალდეში და უთხარი:
+გახსენი Claude Code `zekari` საქაღალდეში და უთხარი:
 
 > დაიწყე
 
@@ -57,10 +59,10 @@ gh auth login
 
 ## 4. სად ჩანს პროგრესი
 
-- **Gate-ების პროგრესის ზოლი:** https://github.com/codalexic/probo/milestones
-- **ვინ რას აკეთებს ახლა:** https://github.com/codalexic/probo/pulls
+- **Gate-ების პროგრესის ზოლი:** https://github.com/codalexic/zekari/milestones
+- **ვინ რას აკეთებს ახლა:** https://github.com/codalexic/zekari/pulls
 - **ჩემი დარჩენილი დავალებები:** იხ. ცხრილი ზემოთ
-- **ვინმეს რამე სჭირდება ჩემგან:** https://github.com/codalexic/probo/issues?q=is%3Aopen+label%3Aneeds
+- **ვინმეს რამე სჭირდება ჩემგან:** https://github.com/codalexic/zekari/issues?q=is%3Aopen+label%3Aneeds
 
 ## 5. რიგითობა და დამოკიდებულებები
 
