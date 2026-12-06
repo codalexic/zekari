@@ -5,6 +5,8 @@ import { PORTS } from "@zekari/shared";
 import { catalogRoutes } from "./routes/catalog.js";
 import { checkoutRoutes } from "./routes/checkout.js";
 import { mcpRoutes } from "./routes/mcp.js";
+import { orderRoutes } from "./routes/orders.js";
+import { demoRoutes } from "./routes/demo.js";
 
 const app = express();
 app.use(express.json());
@@ -23,6 +25,8 @@ app.get("/health", (_req, res) => {
 });
 app.use("/ucp", catalogRoutes);
 app.use("/ucp", checkoutRoutes);
+app.use("/ucp", orderRoutes);
+app.use(demoRoutes);
 app.use(mcpRoutes);
 
 app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

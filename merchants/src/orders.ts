@@ -9,6 +9,9 @@ export class CheckoutError extends Error {
 
 let lastId = Date.now();
 
+// every cart we signed, so confirm can check the escrow against it
+export const carts = new Map<string, CartMandate>();
+
 export function checkout(shop: Shop, items: { sku: string; qty: number }[]): CartMandate {
   const lines = items.map(({ sku, qty }) => {
     const p = getProduct(shop, sku);
@@ -31,5 +34,7 @@ export function checkout(shop: Shop, items: { sku: string; qty: number }[]): Car
     expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
   };
   const cart_hash = createHash("sha256").update(canonicalJson(cart)).digest("hex");
-  return { ...cart, cart_hash, merchant_signature: sign(shop, cart_hash) };
+  const signed = { ...cart, cart_hash, merchant_signature: sign(shop, cart_hash) };
+  carts.set(signed.order_id, signed);
+  return signed;
 }
