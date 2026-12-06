@@ -33,24 +33,32 @@
 
 :root {
   color-scheme: light;
-  --canvas: 243 242 238;
-  --surface: 250 249 247;
-  --recess: 233 231 226;
-  --line: 214 211 204;
-  --line-strong: 142 138 130;
-  --ink: 24 32 29;
-  --secondary: 74 82 78;
-  --muted: 101 107 103;
-  --inverse: 250 249 247;
-  --blush: 233 204 212;
-  --brand-ink: 24 32 29;
-  --approved: 19 106 90;
-  --approved-tint: 224 239 235;
-  --danger: 180 35 24;
-  --danger-tint: 251 231 228;
+  --canvas: 232 234 237;          /* #E8EAED */
+  --surface: 248 249 250;         /* #F8F9FA */
+  --recess: 238 236 230;          /* #EEECE6 */
+  --line: 174 180 188;            /* #AEB4BC */
+  --line-strong: 111 118 128;
+  --ink: 22 24 27;                /* #16181B */
+  --secondary: 65 72 81;
+  --muted: 89 97 107;
+  --inverse: 248 249 250;
+  --logo-ink: 24 32 29;
+  --logo-wordmark: 24 32 29;
+  --silver: 174 180 188;
+  --warm-graphite: 38 41 37;     /* #262925 */
+  --warm-muted: 119 122 116;    /* #777A74 */
+  --warm-edge: 214 212 204;     /* #D6D4CC */
+  --mineral: 52 72 62;          /* #34483E */
+  --mineral-mid: 130 149 138;   /* #82958A */
+  --mineral-tint: 210 221 212;  /* #D2DDD4 */
+  --mineral-paper: 240 243 240; /* #F0F3F0 */
+  --approved: var(--mineral);
+  --approved-tint: var(--mineral-tint);
+  --danger: 151 35 36;
+  --danger-tint: 249 232 231;
   --on-danger: 255 255 255;
-  --warning: 138 83 0;
-  --warning-tint: 251 239 214;
+  --warning: 118 73 10;
+  --warning-tint: 248 237 214;
   --duration-fast: 120ms;
   --workspace-gutter: clamp(1.125rem, 2.35vw, 2.5rem);
   --duration-base: 240ms;
@@ -60,22 +68,24 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --canvas: 18 22 20;
-    --surface: 27 32 29;
-    --recess: 35 41 37;
-    --line: 47 54 50;
-    --line-strong: 107 115 110;
-    --ink: 236 234 229;
-    --secondary: 180 184 179;
-    --muted: 140 146 141;
-    --inverse: 18 22 20;
-    --approved: 95 194 174;
-    --approved-tint: 22 41 31;
-    --danger: 255 138 122;
-    --danger-tint: 51 26 23;
-    --on-danger: 18 22 20;
-    --warning: 242 184 75;
-    --warning-tint: 48 37 15;
+    --canvas: 22 24 27;
+    --surface: 35 39 44;
+    --recess: 47 48 48;
+    --line: 68 74 82;
+    --line-strong: 144 153 165;
+    --ink: 248 249 250;
+    --secondary: 210 214 220;
+    --muted: 177 184 193;
+    --inverse: 22 24 27;
+    --logo-ink: 236 234 229;
+    --logo-wordmark: 236 234 229;
+    --approved: var(--mineral-tint);
+    --approved-tint: var(--mineral);
+    --danger: 255 170 161;
+    --danger-tint: 67 33 33;
+    --on-danger: 22 24 27;
+    --warning: 242 200 129;
+    --warning-tint: 60 45 22;
   }
 }
 
@@ -111,8 +121,8 @@
   }
 
   ::selection {
-    color: rgb(var(--brand-ink));
-    background: rgb(var(--blush));
+    color: rgb(22 24 27);
+    background: rgb(var(--silver));
   }
 }
 

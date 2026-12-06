@@ -19,8 +19,6 @@ const config: Config = {
         secondary: color("secondary"),
         muted: color("muted"),
         inverse: color("inverse"),
-        blush: color("blush"),
-        "brand-ink": color("brand-ink"),
         approved: { DEFAULT: color("approved"), tint: color("approved-tint") },
         danger: { DEFAULT: color("danger"), tint: color("danger-tint") },
         "on-danger": color("on-danger"),

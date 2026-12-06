@@ -10,7 +10,7 @@ import { StatusChip } from "./StatusChip";
 import { WorkspaceIcon } from "./WorkspaceIcon";
 
 export function ApprovalRequest({
-  approval, order, demoOwner, animateRoute, submitting, active, statusText, error,
+  approval, order, demoOwner, animateRoute, submitting, active, handoff, statusText, error,
   onDecide, onOpenOrder, onOrderLoaded,
 }: {
   approval: Approval;
@@ -19,6 +19,7 @@ export function ApprovalRequest({
   animateRoute: boolean;
   submitting: boolean;
   active: boolean;
+  handoff: boolean;
   statusText: string | null;
   error: string | null;
   onDecide: (approvalId: string, approve: boolean, usePhantom: boolean) => Promise<void>;
@@ -54,7 +55,11 @@ export function ApprovalRequest({
         <h2>{t.shops[approval.shop]}</h2>
         <p className="authorization-total">{formatLari(approval.total)}</p>
         <p className="authorization-rail">{SHOP_META[approval.shop].railLabel}</p>
-        <div className="authorization-optic"><GateRoute state="approval" animate={animateRoute} /></div>
+        <div className="authorization-optic">
+          <span className="payment-optic" data-payment-handoff={handoff || undefined}>
+            <GateRoute state="approval" animate={animateRoute} />
+          </span>
+        </div>
       </div>
       <div className="authorization-evidence">
         <h3>{t.approval.items}</h3>

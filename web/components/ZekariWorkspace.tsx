@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type {
   Approval,
   AuditEntry,
@@ -74,6 +75,14 @@ function isCartMandate(v: unknown): v is CartMandate {
   );
 }
 
+type ApprovalNotice = {
+  message: string;
+  error?: boolean;
+  orderId?: string;
+  approvalId?: string;
+  decision?: "allow" | "block";
+};
+
 export function ZekariWorkspace({ demoOwner, initialView }: { demoOwner: boolean; initialView: WorkspaceView }) {
   const { t } = useLang();
   const [view, setView] = useState<WorkspaceView>(initialView);
@@ -126,13 +135,21 @@ export function ZekariWorkspace({ demoOwner, initialView }: { demoOwner: boolean
   // Orders, approvals & overlays
   const [ordersById, setOrdersById] = useState<Record<string, Order>>({});
   const [approvals, setApprovals] = useState<Approval[]>([]);
-  const pendingApprovals = approvals.filter((approval) => approval.status === "pending");
   const approvalsRequest = useRef(0);
   const approvalLock = useRef(false);
   const [approvalsUnavailable, setApprovalsUnavailable] = useState(false);
   const [approvalsLoading, setApprovalsLoading] = useState(true);
-  const [activeApprovalId, setActiveApprovalId] = useState<string | null>(null);
-  const [approvalNotice, setApprovalNotice] = useState<{ message: string; error?: boolean; orderId?: string; decision?: "allow" | "block" } | null>(null);
+  const [activeApproval, setActiveApproval] = useState<Approval | null>(null);
+  const [approvalNotice, setApprovalNotice] = useState<ApprovalNotice | null>(null);
+  const activeApprovalId = activeApproval?.approval_id;
+  const pendingApprovals = approvals.filter((approval) =>
+    approval.status === "pending" && approval.approval_id !== approvalNotice?.approvalId,
+  );
+  // The audit feed can receive the result before the decision request resolves.
+  const displayedApprovals = activeApproval && approvalNotice?.approvalId !== activeApproval.approval_id &&
+    !pendingApprovals.some((approval) => approval.approval_id === activeApproval.approval_id)
+    ? [...pendingApprovals, activeApproval].sort((a, b) => a.created_at.localeCompare(b.created_at))
+    : pendingApprovals;
   const approvalNoticeRef = useRef<HTMLParagraphElement>(null);
   const [approvalStatusText, setApprovalStatusText] = useState<string | null>(null);
   const [approvalError, setApprovalError] = useState<{ id: string; message: string } | null>(null);
@@ -434,10 +451,44 @@ export function ZekariWorkspace({ demoOwner, initialView }: { demoOwner: boolean
     }
   }
 
+  async function showApprovalResult(notice: ApprovalNotice) {
+    const screen = document.getElementById("view-approvals");
+    const optic = screen?.querySelector("[data-payment-handoff]");
+    const root = document.documentElement;
+    const canTransition = notice.decision && !screen?.hidden && screen?.scrollTop === 0 && optic &&
+      !root.dataset.paymentTransition &&
+      document.visibilityState === "visible" && typeof document.startViewTransition === "function" &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (!canTransition) {
+      setApprovalNotice(notice);
+      return;
+    }
+
+    root.dataset.paymentTransition = "true";
+    try {
+      const transition = document.startViewTransition(() => {
+        flushSync(() => setApprovalNotice(notice));
+      });
+      const clearTransition = () => { delete root.dataset.paymentTransition; };
+      void transition.finished.then(clearTransition, clearTransition);
+      await transition.updateCallbackDone;
+    } catch {
+      delete root.dataset.paymentTransition;
+      setApprovalNotice(notice);
+    }
+  }
+
   async function handleApprovalDecision(approvalId: string, approve: boolean, usePhantom: boolean) {
     if (approvalLock.current || approvalsUnavailable) return;
+    const approval = pendingApprovals.find((candidate) => candidate.approval_id === approvalId);
+    if (!approval) {
+      setApprovalNotice({ message: t.approval.requestChanged, error: true });
+      void refreshApprovals();
+      return;
+    }
     approvalLock.current = true;
-    setActiveApprovalId(approvalId);
+    setActiveApproval(approval);
     setApprovalError(null);
     setApprovalNotice(null);
     setApprovalStatusText(null);
@@ -454,21 +505,20 @@ export function ZekariWorkspace({ demoOwner, initialView }: { demoOwner: boolean
         signedTx = await signApprovalTransaction(built.tx);
       }
       setApprovalStatusText(t.approval.stepSubmit);
-      const approval = pendingApprovals.find((candidate) => candidate.approval_id === approvalId);
-      if (approval) approvalInFlight.current = { orderId: approval.order_id, submittedAt: Date.now() };
+      approvalInFlight.current = { orderId: approval.order_id, submittedAt: Date.now() };
       const { result } = await decideApproval(approvalId, approve, signedTx);
       if (!approve) {
-        setApprovalNotice({ message: t.approval.declined, orderId: approval?.order_id, decision: "block" });
+        await showApprovalResult({ message: t.approval.declined, orderId: approval.order_id, approvalId, decision: "block" });
       } else if (result.ok) {
-        setApprovalNotice({ message: t.approval.paymentRecorded, orderId: approval?.order_id, decision: "allow" });
         const payment = result.data as Pick<Order, "order_id" | "status" | "tx" | "payment_mandate">;
         if (payment?.order_id) {
           const { order_id, ...patch } = payment;
           updateOrder(order_id, patch);
         }
+        await showApprovalResult({ message: t.approval.paymentRecorded, orderId: approval.order_id, approvalId, decision: "allow" });
       } else {
         const reason = t.blocks[result.blocked.code];
-        setApprovalNotice({ message: t.approval.paymentBlocked(reason.title), error: true, orderId: approval?.order_id, decision: "block" });
+        await showApprovalResult({ message: t.approval.paymentBlocked(reason.title), error: true, orderId: approval.order_id, approvalId, decision: "block" });
       }
     } catch (err) {
       approvalInFlight.current = null;
@@ -481,7 +531,7 @@ export function ZekariWorkspace({ demoOwner, initialView }: { demoOwner: boolean
     } finally {
       await Promise.all([refreshApprovals(), refreshMandate()]);
       approvalLock.current = false;
-      setActiveApprovalId(null);
+      setActiveApproval(null);
       setApprovalStatusText(null);
     }
   }
@@ -845,9 +895,13 @@ export function ZekariWorkspace({ demoOwner, initialView }: { demoOwner: boolean
                 <p ref={approvalNoticeRef} tabIndex={-1} role={approvalNotice.error ? "alert" : "status"}>
                   {approvalNotice.message}
                 </p>
-                {approvalNotice.decision && <GateRoute state={approvalNotice.decision} animate={resultAnimation} />}
+                {approvalNotice.decision && (
+                  <span className="payment-optic" data-payment-handoff>
+                    <GateRoute state={approvalNotice.decision} animate={resultAnimation} />
+                  </span>
+                )}
                 {approvalNotice.orderId && (
-                  <button type="button" className="studio-secondary" onClick={() => handleOpenOrder(approvalNotice.orderId!)}>
+                  <button type="button" className="studio-secondary" onClick={() => { if (approvalNotice.orderId) handleOpenOrder(approvalNotice.orderId); }}>
                     {t.studio.orderDecision}<WorkspaceIcon name="arrow" size={16} />
                   </button>
                 )}
@@ -859,13 +913,14 @@ export function ZekariWorkspace({ demoOwner, initialView }: { demoOwner: boolean
                   <span>{t.approval.unavailable}</span>
                   <button type="button" className="studio-secondary" onClick={refreshApprovals}>{t.leftPanel.retry}</button>
                 </div>
-              ) : pendingApprovals.length === 0 && !approvalNotice ? (
+              ) : displayedApprovals.length === 0 && !approvalNotice ? (
                 <div className="studio-empty"><WorkspaceIcon name="approval" size={28} /><p>{t.studio.noApprovals}</p></div>
               ) : null}
-            {view === "approvals" && pendingApprovals.map((approval) => (
+            {view === "approvals" && displayedApprovals.map((approval) => (
               <ApprovalRequest key={approval.approval_id} approval={approval} order={ordersById[approval.order_id]}
                 demoOwner={demoOwner} animateRoute={animatedApprovalOrder === approval.order_id}
-                submitting={activeApprovalId !== null || approvalsUnavailable} active={activeApprovalId === approval.approval_id}
+                submitting={activeApprovalId !== undefined || approvalsUnavailable} active={activeApprovalId === approval.approval_id}
+                handoff={activeApprovalId === approval.approval_id}
                 statusText={approvalStatusText} error={approvalError?.id === approval.approval_id ? approvalError.message : null}
                 onDecide={handleApprovalDecision} onOpenOrder={handleOpenOrder} onOrderLoaded={rememberOrder} />
             ))}

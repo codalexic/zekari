@@ -27,7 +27,7 @@
 
 .gate-glass-light { stop-color: rgb(var(--glass-highlight) / .94); }
 .gate-glass-center { stop-color: rgb(var(--glass-face) / .81); }
-.gate-glass-shade { stop-color: rgb(var(--blush) / .57); }
+.gate-glass-shade { stop-color: rgb(var(--silver) / .77); }
 .gate-edge-light { stop-color: rgb(var(--glass-highlight) / .94); }
 .gate-edge-center { stop-color: rgb(var(--glass-edge) / .66); }
 .gate-edge-dark { stop-color: rgb(var(--glass-shadow) / .28); }

@@ -42,6 +42,27 @@ export function TopBar({
   const [connecting, setConnecting] = useState(false);
   const [walletError, setWalletError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDetailsElement>(null);
+  const opticRef = useRef<HTMLSpanElement>(null);
+  const previousView = useRef(view);
+
+  useEffect(() => {
+    const previous = previousView.current;
+    previousView.current = view;
+    const optic = opticRef.current;
+    if (previous === view || !optic || typeof optic.animate !== "function" ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const distance = Math.abs(workspaceViews.indexOf(previous) - workspaceViews.indexOf(view));
+    const currentShape = window.getComputedStyle(optic).transform;
+    optic.getAnimations().forEach((animation) => animation.cancel());
+    optic.animate([
+      { transform: currentShape, offset: 0 },
+      { transform: "scale(" + (1.105 + distance * .027) + ", .91)", offset: .24 },
+      { transform: "scale(.978, 1.027)", offset: .68 },
+      { transform: "scale(1, 1)", offset: 1 },
+    ], { duration: 455, easing: "cubic-bezier(.22,.72,.25,1)" });
+  }, [view]);
+
 
   useEffect(() => {
     function closeOutside(event: PointerEvent) {
@@ -138,7 +159,9 @@ export function TopBar({
       </button>
 
       <nav aria-label={t.workspace.navigation} className="studio-dock" data-view={view}>
-        <span className="studio-dock-lens" aria-hidden="true" />
+        <span className="studio-dock-lens" aria-hidden="true">
+          <span className="studio-dock-optic" ref={opticRef} />
+        </span>
         {workspaceViews.map((key) => (
           <button
             key={key}
