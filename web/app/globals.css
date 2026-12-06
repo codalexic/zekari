@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-paper: #f5f5ef;
+  --color-ink: #0c0d0b;
+  --color-lime: #e2ff4a;
+  --color-lime-strong: #a6ee00;
+  --color-danger: #e5484d;
+  --color-warning: #f5a524;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+}
