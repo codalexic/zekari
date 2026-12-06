@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { AuditEntry, CartMandate, Mandate, Order, SafeProduct, ToolResult } from "@zekari/shared";
 import { useLang } from "@/lib/lang";
+import { AuthorityCard } from "./AuthorityCard";
+import { GateRoute } from "./GateMotion";
+import { PassRequest } from "./PassRequest";
 import { PlanChecklist, type PlanStep } from "./PlanChecklist";
 import { PickCard, ProductCard } from "./ProductCard";
-import { PassRequest } from "./PassRequest";
-import { GateRoute } from "./GateMotion";
-import { StatusChip } from "./StatusChip";
 import { WorkspaceIcon } from "./WorkspaceIcon";
 
 export type ChatToolCall = {
@@ -31,26 +31,9 @@ export type ChatTurn = {
 };
 
 export function Chat({
-  turns,
-  plan,
-  streaming,
-  mandate,
-  ordersById,
-  blockedAfterApproval,
-  onSend,
-  onRetryLast,
-  onStop,
-  onOpenOrder,
-  paymentEntries,
-  selectedEntry,
-  animatedDecisionSeq,
-  onInspect,
-  onEditMandate,
-  onShowMandate,
-  mandateReady,
-  paused,
-  pendingCount,
-  pendingRequest,
+  turns, plan, streaming, mandate, ordersById, blockedAfterApproval, paymentEntries,
+  animatedDecisionSeq, paused, pendingCount, mandateState,
+  onSend, onRetryLast, onStop, onOpenOrder, onInspect, onShowMandate, onReviewApprovals,
 }: {
   turns: ChatTurn[];
   plan: PlanStep[];
@@ -58,264 +41,187 @@ export function Chat({
   mandate: Mandate | null;
   ordersById: Record<string, Order>;
   blockedAfterApproval: ReadonlySet<string>;
+  paymentEntries: AuditEntry[];
+  animatedDecisionSeq: number | null;
+  paused: boolean;
+  pendingCount: number;
+  mandateState: "ready" | "loading" | "unavailable";
   onSend: (text: string) => void;
   onRetryLast?: () => void;
   onStop: () => void;
   onOpenOrder: (orderId: string) => void;
-  paymentEntries: AuditEntry[];
-  selectedEntry: number | null;
-  animatedDecisionSeq: number | null;
   onInspect: (seq: number) => void;
-  onEditMandate: () => void;
   onShowMandate: () => void;
-  mandateReady: boolean;
-  paused: boolean;
-  pendingCount: number;
-  pendingRequest: React.ReactNode;
+  onReviewApprovals: () => void;
 }) {
   const { t } = useLang();
   const [input, setInput] = useState("");
   const [atLatest, setAtLatest] = useState(true);
+  const scroller = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
-  const threadRef = useRef<HTMLDivElement>(null);
-  const latestPayment = paymentEntries.at(-1)?.seq;
-  const hasPendingRequest = pendingRequest !== null;
-  const hasTimeline = turns.length > 0 || paymentEntries.length > 0 || hasPendingRequest;
-  const needsMandate = !mandate || mandate.revoked || Date.parse(mandate.expires_at) <= Date.now();
-  const timeline = [
-    ...turns.map((turn) => ({ kind: "turn", time: turn.at, turn }) as const),
-    ...paymentEntries.map((entry) => ({ kind: "payment", time: Date.parse(entry.ts), entry }) as const),
-  ].sort((a, b) => a.time - b.time);
+  const firstTurn = turns[0];
   const lastTurn = turns.at(-1);
   const activeCall = streaming ? lastTurn?.toolCalls?.findLast((call) => !call.result && !call.cancelled) : undefined;
-  const checkingPayment = activeCall?.name === "pay";
-  const waitingForOwner = activeCall?.name === "wait_for_approval";
-  const workingText = checkingPayment ? t.chat.checkingPayment
-    : waitingForOwner ? t.chat.waitingForApproval
-    : activeCall ? t.tools[activeCall.name] || t.chat.working : t.chat.working;
+  const checking = activeCall?.name === "pay";
+  const waiting = activeCall?.name === "wait_for_approval";
+  const firstTurnTime = firstTurn?.at;
+  const recentDecisions = firstTurnTime === undefined ? [] : paymentEntries.filter((entry) => Date.parse(entry.ts) >= firstTurnTime);
+  const latestPayment = recentDecisions.at(-1)?.seq;
+  const timeline = [
+    ...turns.map((turn) => ({ time: turn.at, type: "turn", turn }) as const),
+    ...recentDecisions.map((entry) => ({ time: Date.parse(entry.ts), type: "decision", entry }) as const),
+  ].sort((a, b) => a.time - b.time);
 
   useEffect(() => {
-    const thread = threadRef.current;
-    if (thread && hasTimeline && followLatest.current) thread.scrollTop = thread.scrollHeight;
-  }, [turns, plan, streaming, latestPayment, hasTimeline, hasPendingRequest, pendingCount]);
-
-  function updateScrollPosition() {
-    const thread = threadRef.current;
-    if (!thread?.clientHeight) return;
-    const nearEnd = thread.scrollHeight - thread.clientHeight - thread.scrollTop < 72;
-    followLatest.current = nearEnd;
-    setAtLatest(nearEnd);
-  }
-
-  function send(message: string) {
-    followLatest.current = true;
-    setAtLatest(true);
-    onSend(message);
-  }
+    const pane = scroller.current;
+    if (pane?.clientHeight && followLatest.current && firstTurnTime !== undefined) pane.scrollTop = pane.scrollHeight;
+  }, [turns, latestPayment, streaming, firstTurnTime]);
 
   function jumpToLatest() {
-    const thread = threadRef.current;
-    if (!thread) return;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    thread.scrollTo({ top: thread.scrollHeight, behavior: reducedMotion ? "auto" : "smooth" });
+    const pane = scroller.current;
+    if (!pane) return;
+    followLatest.current = true;
+    setAtLatest(true);
+    pane.scrollTo({
+      top: pane.scrollHeight,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
   }
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmed = input.trim();
-    if (!trimmed || streaming || paused) return;
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!input.trim() || paused || streaming) return;
+    followLatest.current = true;
+    setAtLatest(true);
+    onSend(input.trim());
     setInput("");
-    send(trimmed);
-  }
-
-  function errorRow(message: string, retry: boolean) {
-    return (
-      <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-tint px-3.5 py-2.5 text-sm text-danger">
-        <span className="min-w-0 break-words">{message}</span>
-        {retry && onRetryLast && !streaming && !paused && (
-          <button type="button" onClick={onRetryLast} className="ui-button ui-outline !min-h-8 !border-danger !px-2.5 !py-1 !text-xs !text-danger">
-            {t.chat.retry}
-          </button>
-        )}
-      </div>
-    );
   }
 
   return (
-    <section aria-labelledby="gate-title" className="flex h-full min-h-0 flex-col overflow-hidden rounded-panel border border-line bg-surface">
-      <header className="flex min-h-[3.75rem] shrink-0 items-center border-b border-line px-4 sm:px-7">
-        <h2 id="gate-title" className="text-panel-title font-medium">{t.workspace.gate}</h2>
-      </header>
-
+    <section className="shop-space" aria-labelledby="shop-title" data-empty={!firstTurn || undefined}>
       <div
-        ref={threadRef}
-        onScroll={updateScrollPosition}
+        className="shop-scroll"
+        ref={scroller}
+        onScroll={() => {
+          const pane = scroller.current;
+          if (!pane?.clientHeight) return;
+          const newest = pane.scrollHeight - pane.clientHeight - pane.scrollTop < 72;
+          followLatest.current = newest;
+          setAtLatest(newest);
+        }}
         tabIndex={0}
-        aria-label={t.workspace.gate}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px]"
+        aria-label={t.studio.shop}
       >
-        {!hasTimeline ? (
-          <div className="mx-auto flex min-h-full max-w-[37rem] flex-col items-start justify-center px-5 py-7 sm:px-8">
-            <h3 className="max-w-[19ch] text-balance text-[clamp(1.875rem,3.15vw,2.75rem)] font-medium leading-[1.12] text-ink">
-              {t.chat.emptyTitle}
-            </h3>
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-secondary sm:text-base">
-              {mandateReady && needsMandate ? t.chat.emptyNoMandate : t.chat.emptyWithMandate}
-            </p>
-            {needsMandate && mandateReady && (
-              <button type="button" onClick={onShowMandate} className="ui-button ui-primary mt-4">
-                {t.workspace.startMandate}
-                <WorkspaceIcon name="arrow" size={17} />
-              </button>
-            )}
+        {!firstTurn ? (
+          <div className="shop-cover">
+            <div className="shop-heading">
+              <h1 id="shop-title">{t.chat.emptyTitle}</h1>
+              <p>{t.chat.emptyWithMandate}</p>
+            </div>
+            <AuthorityCard mandate={mandate} state={mandateState} onOpen={onShowMandate} />
           </div>
         ) : (
-          <div className="mx-auto max-w-[48rem] space-y-6 px-4 py-5 sm:px-7 sm:py-7">
-            {plan.length > 0 && <PlanChecklist steps={plan} streaming={streaming} />}
+          <div className="shop-conversation">
+            <h1 id="shop-title" className="sr-only">{t.studio.shop}</h1>
             {timeline.map((item) => {
-              if (item.kind === "payment") {
-                const entry = item.entry;
+              if (item.type === "decision") {
                 return (
-                  <PassRequest
-                    key={"audit-" + entry.seq}
-                    entry={entry}
-                    order={entry.order_id ? ordersById[entry.order_id] : undefined}
-                    selected={entry.seq === selectedEntry}
-                    animateDecision={entry.seq === animatedDecisionSeq}
-                    onInspect={() => onInspect(entry.seq)}
-                    onEditMandate={onEditMandate}
-                  />
+                  <PassRequest key={"decision-" + item.entry.seq} entry={item.entry}
+                    order={item.entry.order_id ? ordersById[item.entry.order_id] : undefined}
+                    animateDecision={item.entry.seq === animatedDecisionSeq}
+                    onInspect={() => onInspect(item.entry.seq)} onEditMandate={onShowMandate} />
                 );
               }
-
               const { turn } = item;
               if (turn.role === "user") {
-                return (
-                  <div key={turn.id} className="flex justify-end">
-                    <p className="max-w-[94%] whitespace-pre-wrap break-words rounded-xl bg-recess px-4 py-3 text-base leading-relaxed sm:max-w-[83%]">{turn.text}</p>
-                  </div>
-                );
+                return <div className="shop-user" key={turn.id}><p>{turn.text}</p></div>;
               }
-
-              const blockedCalls = turn.toolCalls?.flatMap((call) =>
-                call.result && !call.result.ok ? [{ id: call.id, ...call.result.blocked }] : [],
+              const blocked = turn.toolCalls?.filter((call) =>
+                call.result?.ok === false && call.result.blocked.code !== "NEEDS_APPROVAL",
               ) ?? [];
-              const isLatest = turn.id === lastTurn?.id;
-              const visibleBlocks = blockedCalls.filter(({ code }) => !isLatest || code !== "NEEDS_APPROVAL" || pendingCount === 0);
-
               return (
-                <div key={turn.id} className="space-y-3">
-                  {turn.text && <p className="whitespace-pre-wrap break-words text-base leading-relaxed">{turn.text}</p>}
-
-                  {visibleBlocks.map(({ id, code }) => (
-                    <div key={id} className="space-y-2 rounded-xl border border-line px-4 py-3">
-                      <StatusChip decision={code === "NEEDS_APPROVAL" ? "approval" : "block"} />
-                      <p className="text-sm font-medium">{t.blocks[code].title}</p>
-                      <p className="text-sm text-secondary">{t.blocks[code].detail}</p>
-                      {code === "PAYMENT_DECLINED" && <p className="text-sm text-secondary">{t.chat.tbcRecovery}</p>}
-                    </div>
+                <section key={turn.id} className="shop-response">
+                  {turn.text && <p className="shop-agent-text">{turn.text}</p>}
+                  {blocked.map((call) => call.result && !call.result.ok && (
+                    <p key={call.id} className="studio-message" role="status">
+                      <strong>{t.blocks[call.result.blocked.code].title}</strong>
+                      <span>{t.blocks[call.result.blocked.code].detail}</span>
+                    </p>
                   ))}
-
-                  {turn.products && turn.products.length > 0 && (
-                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3">
+                  {!!turn.products?.length && (
+                    <div className="shop-products">
                       {turn.products.map((product) => <ProductCard key={product.shop + "-" + product.id} product={product} />)}
                     </div>
                   )}
-
-                  {turn.picks && turn.picks.length > 0 && (
-                    <div className="space-y-2">
-                      {turn.picks.map((cart) => (
-                        <PickCard
-                          key={cart.order_id}
-                          cart={cart}
-                          order={ordersById[cart.order_id]}
-                          blockedAfterApproval={blockedAfterApproval.has(cart.order_id)}
-                          onOpenOrder={onOpenOrder}
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                  {turn.toolCalls && turn.toolCalls.length > 0 && (
-                    <details className="ui-disclosure text-secondary">
-                      <summary>
-                        <span>{t.workspace.activity} <span className="ml-1 text-xs tabular-nums text-secondary">{turn.toolCalls.length}</span></span>
-                        <WorkspaceIcon name="chevron" size={16} />
-                      </summary>
-                      <ul className="divide-y divide-line">
-                        {turn.toolCalls.map((call) => {
-                          const blocked = call.result && !call.result.ok ? call.result.blocked : null;
-                          return (
-                            <li key={call.id} className="space-y-1 py-2 text-sm">
-                              <p>
-                                {t.tools[call.name] || call.name}
-                                {call.cancelled && <> · {t.chat.cancelled}</>}
-                                {!call.result && !call.cancelled && <> · {t.workspace.checking}</>}
-                              </p>
-                              {blocked && <p className="break-words text-xs">{blocked.code}: {blocked.reason}</p>}
-                            </li>
-                          );
-                        })}
+                  {turn.picks?.map((cart) => (
+                    <PickCard key={cart.order_id} cart={cart} order={ordersById[cart.order_id]}
+                      blockedAfterApproval={blockedAfterApproval.has(cart.order_id)} onOpenOrder={onOpenOrder} />
+                  ))}
+                  {!!turn.toolCalls?.length && (
+                    <details className="ui-disclosure">
+                      <summary>{t.workspace.activity}<WorkspaceIcon name="chevron" size={16} /></summary>
+                      <ul className="divide-y divide-line text-sm">
+                        {turn.toolCalls.map((call) => (
+                          <li key={call.id} className="py-2 break-words">
+                            {t.tools[call.name] || call.name}
+                            {call.cancelled && " · " + t.chat.cancelled}
+                            {!call.result && !call.cancelled && " · " + t.workspace.checking}
+                            {call.result && !call.result.ok && <p className="text-xs text-secondary">{call.result.blocked.reason}</p>}
+                          </li>
+                        ))}
                       </ul>
                     </details>
                   )}
                   {turn.stopped && <p className="text-sm text-secondary">{t.chat.stoppedNotice}</p>}
-                  {turn.error && errorRow(turn.error, isLatest)}
-                </div>
+                  {turn.error && (
+                    <div className="studio-message" role="alert">
+                      <span>{turn.error}</span>
+                      {turn.id === lastTurn?.id && onRetryLast && !streaming && !paused && (
+                        <button type="button" className="ui-button ui-outline" onClick={onRetryLast}>{t.chat.retry}</button>
+                      )}
+                    </div>
+                  )}
+                </section>
               );
             })}
-            {pendingRequest}
-            {streaming && (!waitingForOwner || pendingCount === 0) && (
-              <div role="status" className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-1 text-sm font-medium text-secondary">
-                {checkingPayment && <GateRoute key={activeCall?.id} state="checking" animate />}
-                <span>{workingText}</span>
+            {streaming && (
+              <div role="status" className="shop-working">
+                {checking && <GateRoute key={activeCall?.id} state="checking" animate />}
+                <span>{checking ? t.chat.checkingPayment : waiting ? t.chat.waitingForApproval : activeCall ? t.tools[activeCall.name] || t.chat.working : t.chat.working}</span>
               </div>
             )}
+            {plan.length > 0 && <PlanChecklist steps={plan} streaming={streaming} />}
           </div>
         )}
       </div>
-
-      <form onSubmit={submit} className="shrink-0 border-t border-line px-3 py-3 sm:px-6 sm:py-4">
-        <div className="relative mx-auto max-w-[44rem]">
-          {!atLatest && (
-            <button
-              type="button"
-              onClick={jumpToLatest}
-              className="ui-button ui-outline absolute bottom-[calc(100%+1.625rem)] right-0 z-10 bg-surface shadow-sm"
-            >
-              {t.workspace.pinLatest}
-              <span className="rotate-180"><WorkspaceIcon name="send" size={16} /></span>
+      <form onSubmit={submit} className="shop-form">
+        <div className="shop-form-actions">
+          {pendingCount > 0 && (
+            <button type="button" onClick={onReviewApprovals} className="studio-review">
+              <WorkspaceIcon name="approval" size={18} />{t.studio.review(pendingCount)}<WorkspaceIcon name="arrow" size={16} />
             </button>
           )}
-          {paused && <p role="status" className="mb-2 text-xs text-secondary">{t.workspace.pauseHint}</p>}
-          {hasTimeline && needsMandate && !paused && (
-            <p className="mb-2 text-xs text-secondary">{t.chat.noMandateHint}</p>
+          {!atLatest && firstTurn && <button type="button" onClick={jumpToLatest} className="ui-button ui-quiet">{t.workspace.pinLatest}</button>}
+        </div>
+        {paused && <p role="status" className="pb-2 text-sm text-secondary">{t.workspace.pauseHint}</p>}
+        <div className="shop-composer">
+          <WorkspaceIcon name="search" size={23} />
+          <textarea
+            rows={1}
+            value={input}
+            aria-label={t.chat.placeholder}
+            placeholder={t.chat.placeholder}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
+            }}
+            disabled={streaming || paused}
+          />
+          {streaming ? (
+            <button type="button" className="studio-submit" onClick={onStop} aria-label={t.chat.stop} title={t.chat.stop}><WorkspaceIcon name="stop" size={19} /></button>
+          ) : (
+            <button type="submit" className="studio-submit" disabled={!input.trim() || paused} aria-label={t.chat.send} title={t.chat.send}><WorkspaceIcon name="send" size={20} /></button>
           )}
-          <div className="gate-composer flex items-end gap-2 rounded-xl border border-line-strong bg-paper p-1.5">
-            <textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) submit(e);
-              }}
-              rows={2}
-              disabled={streaming || paused}
-              aria-label={t.chat.placeholder}
-              placeholder={t.chat.placeholder}
-              className="min-w-0 flex-1 resize-none rounded-md border-0 bg-transparent px-2.5 py-2 text-base leading-snug text-ink placeholder:text-secondary focus-visible:outline-none disabled:opacity-60"
-            />
-            {streaming ? (
-              <button type="button" onClick={onStop} aria-label={t.chat.stop} title={t.chat.stop} className="ui-button ui-outline mb-0.5 mr-0.5 !p-2.5">
-                <WorkspaceIcon name="stop" size={19} />
-                <span className="hidden sm:inline">{t.chat.stop}</span>
-              </button>
-            ) : (
-              <button type="submit" disabled={!input.trim() || paused} aria-label={t.chat.send} title={t.chat.send} className="ui-button ui-primary mb-0.5 mr-0.5 !p-2.5">
-                <WorkspaceIcon name="send" size={19} />
-                <span className="hidden sm:inline">{t.chat.send}</span>
-              </button>
-            )}
-          </div>
         </div>
       </form>
     </section>

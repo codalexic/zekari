@@ -58,7 +58,7 @@ function DisputeCard({ d, onDone }: { d: Dispute; onDone: (id: string, status: O
 
   const o = d.order;
   return (
-    <article aria-busy={busy !== null} className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+    <article aria-busy={busy !== null} className="utility-panel">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="font-mono text-xs text-muted">
@@ -131,7 +131,7 @@ function DisputeCard({ d, onDone }: { d: Dispute; onDone: (id: string, status: O
           type="button"
           onClick={() => decide("refund")}
           disabled={busy !== null}
-          className="ui-button ui-primary"
+          className="studio-primary"
         >
           {busy === "refund" ? t.disputes.deciding : t.disputes.approveRefund}
         </button>
@@ -139,7 +139,7 @@ function DisputeCard({ d, onDone }: { d: Dispute; onDone: (id: string, status: O
           type="button"
           onClick={() => decide("release")}
           disabled={busy !== null}
-          className="ui-button ui-outline"
+          className="studio-secondary"
         >
           {busy === "release" ? t.disputes.deciding : t.disputes.releaseToMerchant}
         </button>
@@ -191,17 +191,17 @@ export default function DisputesPage() {
   }, [load]);
 
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="utility-page">
       <SubpageHeader active="disputes" />
-      <main className="mx-auto max-w-5xl px-4 py-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <main className="utility-content">
+        <div className="studio-page-head">
           <div>
-            <h1 className="font-display text-3xl font-bold tracking-tight">{t.disputes.title}</h1>
+            <h1>{t.disputes.title}</h1>
           </div>
           <button
             type="button"
             onClick={() => void load()}
-            className="ui-button ui-outline"
+            className="studio-secondary"
             disabled={loading}
           >
             {t.disputes.refresh}
@@ -217,7 +217,7 @@ export default function DisputesPage() {
 
         <div className="mt-6 space-y-4">
           {disputes === null && loading && <p role="status" className="text-sm text-secondary">{t.disputes.loading}</p>}
-          {disputes?.length === 0 && !error && <p className="text-sm text-secondary">{t.disputes.emptyTitle}</p>}
+          {disputes?.length === 0 && !error && <p className="studio-empty">{t.disputes.emptyTitle}</p>}
           {disputes?.map((d) => (
             <DisputeCard
               key={d.order_id}

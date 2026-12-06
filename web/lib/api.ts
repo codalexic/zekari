@@ -123,6 +123,12 @@ export function decideApproval(
   );
 }
 
+export function getAuditEntries(signal: AbortSignal): Promise<AuditEntry[]> {
+  return gatewayFetch<AuditEntry[]>("/audit", {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(REQ_TIMEOUT_MS)]),
+  });
+}
+
 export async function verifyAudit(): Promise<{ ok: boolean; broken: number | null }> {
   const result = await gatewayFetch<{ ok: boolean; broken: AuditEntry | null }>("/audit/verify");
   return { ok: result.ok, broken: result.broken?.seq ?? null };

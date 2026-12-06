@@ -17,13 +17,14 @@ import {
   GATEWAY_URL,
   getCurrentMandate,
   getApprovals,
+  getAuditEntries,
   revokeMandate,
   streamAgent,
   verifyAudit,
   type AgentMessageParam,
   type DemoSettings,
 } from "@/lib/api";
-import { extractTxSig, findBlockCode, formatLari } from "@/lib/format";
+import { extractTxSig, findBlockCode } from "@/lib/format";
 import { useLang } from "@/lib/lang";
 import { signApprovalTransaction } from "@/lib/phantom";
 import { ApprovalRequest } from "./ApprovalRequest";
@@ -35,6 +36,9 @@ import { OrderDrawer } from "./OrderDrawer";
 import type { PlanStep } from "./PlanChecklist";
 import { Inspector } from "./Inspector";
 import { TopBar } from "./TopBar";
+import { parseWorkspaceView, type WorkspaceView } from "@/lib/workspace-view";
+import { OrdersBoard } from "./OrdersBoard";
+import { GateRoute } from "./GateMotion";
 import { WorkspaceIcon } from "./WorkspaceIcon";
 
 function isProductArray(v: unknown): v is SafeProduct[] {
@@ -70,9 +74,18 @@ function isCartMandate(v: unknown): v is CartMandate {
   );
 }
 
-export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
+export function ZekariWorkspace({ demoOwner, initialView }: { demoOwner: boolean; initialView: WorkspaceView }) {
   const { t } = useLang();
-  const [mobilePanel, setMobilePanel] = useState<"mandate" | "gate" | "receipts">("gate");
+  const [view, setView] = useState<WorkspaceView>(initialView);
+  const [auditOpen, setAuditOpen] = useState(false);
+  useEffect(() => {
+    function syncView() {
+      const selected = new URLSearchParams(window.location.search).get("view");
+      setView(parseWorkspaceView(selected));
+    }
+    window.addEventListener("popstate", syncView);
+    return () => window.removeEventListener("popstate", syncView);
+  }, []);
   const [paused, setPaused] = useState(false);
   const [selectedAuditSeq, setSelectedAuditSeq] = useState<number | null>(null);
   const [animatedDecisionSeq, setAnimatedDecisionSeq] = useState<number | null>(null);
@@ -100,6 +113,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
 
   // Audit feed state
   const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState(true);
   const [streamState, setStreamState] = useState<"connecting" | "live" | "error">("connecting");
   const [streamNonce, setStreamNonce] = useState(0);
   const [chainStatus, setChainStatus] = useState<{
@@ -116,8 +130,9 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
   const approvalsRequest = useRef(0);
   const approvalLock = useRef(false);
   const [approvalsUnavailable, setApprovalsUnavailable] = useState(false);
+  const [approvalsLoading, setApprovalsLoading] = useState(true);
   const [activeApprovalId, setActiveApprovalId] = useState<string | null>(null);
-  const [approvalNotice, setApprovalNotice] = useState<{ message: string; error?: boolean } | null>(null);
+  const [approvalNotice, setApprovalNotice] = useState<{ message: string; error?: boolean; orderId?: string; decision?: "allow" | "block" } | null>(null);
   const approvalNoticeRef = useRef<HTMLParagraphElement>(null);
   const [approvalStatusText, setApprovalStatusText] = useState<string | null>(null);
   const [approvalError, setApprovalError] = useState<{ id: string; message: string } | null>(null);
@@ -158,6 +173,8 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
       setApprovalsUnavailable(false);
     } catch {
       if (request === approvalsRequest.current) setApprovalsUnavailable(true);
+    } finally {
+      if (request === approvalsRequest.current) setApprovalsLoading(false);
     }
   }, []);
 
@@ -229,6 +246,23 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  useEffect(() => {
+    const request = new AbortController();
+    getAuditEntries(request.signal).then((snapshot) => {
+      if (request.signal.aborted) return;
+      setAuditEntries((current) => {
+        const merged = new Map(snapshot.map((row) => [row.seq, row]));
+        current.forEach((row) => merged.set(row.seq, row));
+        return [...merged.values()].sort((a, b) => a.seq - b.seq);
+      });
+    }).catch(() => {
+      // The live feed still attempts to reconnect if the snapshot is unavailable.
+    }).finally(() => {
+      if (!request.signal.aborted) setAuditLoading(false);
+    });
+    return () => request.abort();
+  }, [streamNonce]);
+
   // Live SSE audit stream from gateway
   const verifyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mandateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -239,6 +273,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
 
     es.onopen = () => {
       setStreamState("live");
+      setAuditLoading(false);
     };
 
     es.onerror = () => {
@@ -423,9 +458,9 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
       if (approval) approvalInFlight.current = { orderId: approval.order_id, submittedAt: Date.now() };
       const { result } = await decideApproval(approvalId, approve, signedTx);
       if (!approve) {
-        setApprovalNotice({ message: t.approval.declined });
+        setApprovalNotice({ message: t.approval.declined, orderId: approval?.order_id, decision: "block" });
       } else if (result.ok) {
-        setApprovalNotice({ message: t.approval.paymentRecorded });
+        setApprovalNotice({ message: t.approval.paymentRecorded, orderId: approval?.order_id, decision: "allow" });
         const payment = result.data as Pick<Order, "order_id" | "status" | "tx" | "payment_mandate">;
         if (payment?.order_id) {
           const { order_id, ...patch } = payment;
@@ -433,7 +468,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
         }
       } else {
         const reason = t.blocks[result.blocked.code];
-        setApprovalNotice({ message: t.approval.paymentBlocked(reason.title), error: true });
+        setApprovalNotice({ message: t.approval.paymentBlocked(reason.title), error: true, orderId: approval?.order_id, decision: "block" });
       }
     } catch (err) {
       approvalInFlight.current = null;
@@ -712,6 +747,7 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
     setMandate(null);
     setMandateReceipt(null);
     setShowCreateForm(false);
+    setAuditOpen(false);
     refreshMandate();
     runVerifyAudit();
   }
@@ -728,7 +764,6 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
     ...Object.keys(ordersById),
   ])];
   const pendingOrderIds = new Set(pendingApprovals.map((approval) => approval.order_id));
-  const activeRail = ordersList.at(-1)?.rail ?? null;
   const rememberOrder = useCallback((order: Order) => {
     setOrdersById((prev) => ({ ...prev, [order.order_id]: prev[order.order_id] ?? order }));
   }, []);
@@ -754,23 +789,24 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
   const animatedApprovalOrder = payments.find((entry) => entry.seq === animatedDecisionSeq && entry.decision === "approval")?.order_id;
   const inspected = auditEntries.find((entry) => entry.seq === selectedAuditSeq) ?? paymentEntries.at(-1);
 
-  function focusPanel(panel: "mandate" | "receipts") {
-    setMobilePanel(panel);
+  function navigateTo(next: WorkspaceView) {
+    if (next === view) return;
+    const url = new URL(window.location.href);
+    if (next === "shop") url.searchParams.delete("view");
+    else url.searchParams.set("view", next);
+    window.history.pushState(null, "", url);
+    setView(next);
     window.requestAnimationFrame(() => {
-      const region = document.getElementById("workspace-" + panel);
-      region?.scrollTo({ top: 0 });
-      region?.focus({ preventScroll: true });
+      const screen = document.getElementById("view-" + next);
+      screen?.scrollTo({ top: 0 });
+      screen?.focus({ preventScroll: true });
     });
   }
 
   function inspectDecision(seq: number) {
     setSelectedAuditSeq(seq);
-    focusPanel("receipts");
-  }
-
-  function editMandate() {
-    setShowCreateForm(true);
-    focusPanel("mandate");
+    setAuditOpen(true);
+    navigateTo("orders");
   }
 
   function togglePause() {
@@ -778,245 +814,110 @@ export function ZekariWorkspace({ demoOwner }: { demoOwner: boolean }) {
     setPaused(!paused);
   }
 
-  return (
-    <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-paper text-ink">
-      <TopBar
-        activeRail={activeRail}
-        remaining={mandate?.remaining}
-        paused={paused}
-        onTogglePause={togglePause}
-        ordersCount={orderIds.length}
-        demoOpen={demoOpen}
-        walletAddress={walletAddress}
-        onWalletChange={setWalletAddress}
-        onOpenOrders={() => {
-          setSelectedOrderId(orderIds.at(-1) ?? null);
-          setDrawerOpen(true);
-        }}
-        onToggleDemo={() => setDemoOpen((v) => !v)}
-      />
+  const resultAnimation = paymentEntries.some((entry) =>
+    entry.seq === animatedDecisionSeq && entry.order_id === approvalNotice?.orderId,
+  );
 
-      <main className="mx-auto grid min-h-0 w-full max-w-[1620px] flex-1 grid-rows-[minmax(0,1fr)] gap-4 px-3 py-3 sm:px-[var(--workspace-gutter)] sm:py-5 lg:grid-cols-[minmax(214px,0.9fr)_minmax(0,2.3fr)_minmax(216px,1fr)] lg:gap-6 2xl:gap-9">
-        <aside
-          id="workspace-mandate"
-          tabIndex={-1}
-          aria-label={t.workspace.mandate}
-          className={(mobilePanel === "mandate" ? "block" : "hidden") + " min-h-0 min-w-0 overflow-y-auto overscroll-contain lg:block"}
-        >
-          <section className="px-3 py-4 sm:px-4 lg:px-1 lg:py-5">
-            {mandateLoading ? (
-              <div role="status" aria-busy="true" className="space-y-5">
-                <h2 className="text-panel-title font-medium">{t.workspace.mandate}</h2>
-                <span className="sr-only">{t.workspace.loadingMandate}</span>
-                <div className="h-14 animate-pulse rounded-xl bg-recess" />
-                <div className="h-1 rounded-full bg-recess" />
-              </div>
-            ) : mandateError ? (
-              <div className="space-y-4">
-                <h2 className="text-panel-title font-medium">{t.workspace.mandate}</h2>
-                <p role="status" className="break-words text-sm text-danger">
-                  {t.leftPanel.gatewayErrorPrefix} {mandateError}
+  return (
+    <div className="studio-frame">
+      <TopBar view={view} onNavigate={navigateTo} pendingCount={pendingApprovals.length}
+        paused={paused} onTogglePause={togglePause} walletAddress={walletAddress} onWalletChange={setWalletAddress}
+        demoOpen={demoOpen} onToggleDemo={() => setDemoOpen((open) => !open)} />
+
+      <main className="studio-main">
+        <div id="view-shop" className="studio-view studio-shop" hidden={view !== "shop"} tabIndex={-1} aria-label={t.studio.shop}>
+          <Chat turns={turns} plan={plan} streaming={streaming} mandate={mandate} ordersById={ordersById}
+            blockedAfterApproval={blockedAfterApproval} paymentEntries={paymentEntries} animatedDecisionSeq={animatedDecisionSeq}
+            paused={paused} pendingCount={pendingApprovals.length} mandateState={mandateError ? "unavailable" : mandateLoading ? "loading" : "ready"}
+            onSend={handleSendMessage} onStop={handleStop} onOpenOrder={handleOpenOrder} onInspect={inspectDecision}
+            onShowMandate={() => navigateTo("limits")} onReviewApprovals={() => navigateTo("approvals")}
+            onRetryLast={turns.at(-1)?.toolCalls?.some((call) => call.name === "pay" || call.name === "wait_for_approval") ? undefined : handleRetryLast} />
+        </div>
+
+        <section id="view-approvals" className="studio-view studio-page" hidden={view !== "approvals"} tabIndex={-1} aria-labelledby="approvals-title">
+          <div className="studio-page-head">
+            <h1 id="approvals-title">{t.studio.approvals}</h1>
+            {pendingApprovals.length > 0 && <span className="studio-page-total">{pendingApprovals.length}</span>}
+          </div>
+          <div className="approval-inbox">
+            {approvalNotice && (
+              <div className="decision-result" data-state={approvalNotice.decision} key={approvalNotice.orderId ?? approvalNotice.message}>
+                <p ref={approvalNoticeRef} tabIndex={-1} role={approvalNotice.error ? "alert" : "status"}>
+                  {approvalNotice.message}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMandateLoading(true);
-                    refreshMandate();
-                  }}
-                  className="ui-button ui-outline"
-                >
+                {approvalNotice.decision && <GateRoute state={approvalNotice.decision} animate={resultAnimation} />}
+                {approvalNotice.orderId && (
+                  <button type="button" className="studio-secondary" onClick={() => handleOpenOrder(approvalNotice.orderId!)}>
+                    {t.studio.orderDecision}<WorkspaceIcon name="arrow" size={16} />
+                  </button>
+                )}
+              </div>
+            )}
+            {approvalsLoading ? <p className="studio-empty" role="status">{t.shield.connecting}</p>
+              : approvalsUnavailable ? (
+                <div role="alert" className="studio-message">
+                  <span>{t.approval.unavailable}</span>
+                  <button type="button" className="studio-secondary" onClick={refreshApprovals}>{t.leftPanel.retry}</button>
+                </div>
+              ) : pendingApprovals.length === 0 && !approvalNotice ? (
+                <div className="studio-empty"><WorkspaceIcon name="approval" size={28} /><p>{t.studio.noApprovals}</p></div>
+              ) : null}
+            {view === "approvals" && pendingApprovals.map((approval) => (
+              <ApprovalRequest key={approval.approval_id} approval={approval} order={ordersById[approval.order_id]}
+                demoOwner={demoOwner} animateRoute={animatedApprovalOrder === approval.order_id}
+                submitting={activeApprovalId !== null || approvalsUnavailable} active={activeApprovalId === approval.approval_id}
+                statusText={approvalStatusText} error={approvalError?.id === approval.approval_id ? approvalError.message : null}
+                onDecide={handleApprovalDecision} onOpenOrder={handleOpenOrder} onOrderLoaded={rememberOrder} />
+            ))}
+          </div>
+        </section>
+
+        <section id="view-orders" className="studio-view studio-page" hidden={view !== "orders"} tabIndex={-1} aria-labelledby="orders-title">
+          <OrdersBoard orderIds={orderIds} orders={ordersById} active={view === "orders"} loading={auditLoading}
+            auditUnavailable={streamState === "error"} onReconnect={() => setStreamNonce((count) => count + 1)}
+            blockedAfterApproval={blockedAfterApproval}
+            auditOpen={auditOpen} onToggleAudit={() => setAuditOpen((open) => !open)} onOrderLoaded={rememberOrder} onOpenOrder={handleOpenOrder}
+            activity={
+              <Inspector entries={auditEntries} selected={inspected} orders={ordersById} orderIds={orderIds}
+                connectionState={streamState} chainStatus={chainStatus} shieldOn={demoSettings.shield}
+                onReconnect={() => setStreamNonce((count) => count + 1)} onVerify={runVerifyAudit}
+                onSelect={setSelectedAuditSeq} onOpenOrder={handleOpenOrder} />
+            } />
+        </section>
+
+        <section id="view-limits" className="studio-view studio-page" hidden={view !== "limits"} tabIndex={-1} aria-labelledby="limits-title">
+          <div className="studio-page-head"><h1 id="limits-title">{t.studio.limitTitle}</h1></div>
+          {mandateLoading ? <p className="studio-empty" role="status">{t.workspace.loadingMandate}</p>
+            : mandateError ? (
+              <div role="alert" className="studio-message">
+                <span>{t.leftPanel.gatewayErrorPrefix} {mandateError}</span>
+                <button type="button" className="studio-secondary" onClick={() => { setMandateLoading(true); void refreshMandate(); }}>
                   {t.leftPanel.retry}
                 </button>
               </div>
             ) : mandate && !showCreateForm ? (
-              <MandateCard
-                mandate={mandate}
-                mandateTx={mandateReceipt?.mandateId === mandate.mandate_id ? mandateReceipt.tx : null}
-                revoking={mandateActionBusy}
-                error={mandateActionError}
-                onRevoke={handleRevokeMandate}
-                onNewMandate={editMandate}
-              />
+              <MandateCard mandate={mandate} mandateTx={mandateReceipt?.mandateId === mandate.mandate_id ? mandateReceipt.tx : null}
+                revoking={mandateActionBusy} error={mandateActionError} onRevoke={handleRevokeMandate}
+                onNewMandate={() => setShowCreateForm(true)} />
             ) : (
-              <MandateForm
-                initialMandate={mandate ?? undefined}
-                onCancel={mandate ? () => setShowCreateForm(false) : undefined}
-                onSubmit={handleCreateMandate}
-                submitting={mandateActionBusy}
-                error={mandateActionError}
-              />
+              <MandateForm key={mandate?.mandate_id ?? "new"} initialMandate={mandate ?? undefined}
+                onCancel={mandate ? () => setShowCreateForm(false) : undefined} onSubmit={handleCreateMandate}
+                submitting={mandateActionBusy} error={mandateActionError} />
             )}
-          </section>
-        </aside>
-
-        <div id="workspace-gate" className={(mobilePanel === "gate" ? "block" : "hidden") + " min-h-0 min-w-0 lg:block"}>
-          <Chat
-            turns={turns}
-            plan={plan}
-            streaming={streaming}
-            mandate={mandate}
-            ordersById={ordersById}
-            blockedAfterApproval={blockedAfterApproval}
-            onSend={handleSendMessage}
-            onRetryLast={turns.at(-1)?.toolCalls?.some((call) => call.name === "pay" || call.name === "wait_for_approval")
-              ? undefined
-              : handleRetryLast}
-            onStop={handleStop}
-            onOpenOrder={handleOpenOrder}
-            paymentEntries={paymentEntries}
-            selectedEntry={inspected?.seq ?? null}
-            animatedDecisionSeq={animatedDecisionSeq}
-            onInspect={inspectDecision}
-            onEditMandate={editMandate}
-            onShowMandate={() => focusPanel("mandate")}
-            mandateReady={!mandateLoading && !mandateError}
-            paused={paused}
-            pendingCount={pendingApprovals.length}
-            pendingRequest={pendingApprovals.length || approvalsUnavailable || approvalNotice ? (
-              <div className="space-y-3">
-                {approvalsUnavailable && (
-                  <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger-tint p-3 text-sm text-danger">
-                    <span>{t.approval.unavailable}</span>
-                    <button type="button" onClick={refreshApprovals} className="ui-button ui-outline">{t.leftPanel.retry}</button>
-                  </div>
-                )}
-                {pendingApprovals.map((approval) => (
-                  <ApprovalRequest
-                    key={approval.approval_id}
-                    approval={approval}
-                    order={ordersById[approval.order_id]}
-                    demoOwner={demoOwner}
-                    animateRoute={animatedApprovalOrder === approval.order_id}
-                    submitting={activeApprovalId !== null || approvalsUnavailable}
-                    active={activeApprovalId === approval.approval_id}
-                    statusText={approvalStatusText}
-                    error={approvalError?.id === approval.approval_id ? approvalError.message : null}
-                    onDecide={handleApprovalDecision}
-                    onOpenOrder={handleOpenOrder}
-                  />
-                ))}
-                {approvalNotice && (
-                  <p ref={approvalNoticeRef} tabIndex={-1} role={approvalNotice.error ? "alert" : "status"} className={"rounded-xl border p-3 text-sm " +
-                    (approvalNotice.error ? "border-danger/30 bg-danger-tint text-danger" : "border-line bg-recess text-ink")}>
-                    {approvalNotice.message}
-                  </p>
-                )}
-              </div>
-            ) : null}
-          />
-        </div>
-
-        <aside
-          id="workspace-receipts"
-          tabIndex={-1}
-          aria-label={t.workspace.inspector}
-          className={(mobilePanel === "receipts" ? "flex" : "hidden") + " min-h-0 min-w-0 flex-col gap-7 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 lg:flex lg:px-1 lg:py-5"}
-        >
-          <Inspector
-            entries={auditEntries}
-            selected={inspected}
-            orders={ordersById}
-            orderIds={orderIds}
-            connectionState={streamState}
-            chainStatus={chainStatus}
-            shieldOn={demoSettings.shield}
-            onReconnect={() => setStreamNonce((n) => n + 1)}
-            onVerify={runVerifyAudit}
-            onSelect={inspectDecision}
-            onOpenOrder={handleOpenOrder}
-          />
-          <section aria-labelledby="receipts-title" className="border-t border-line pt-5">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h3 id="receipts-title" className="text-card-title font-medium">{t.workspace.receipts}</h3>
-              {orderIds.length > 0 && <span className="text-xs tabular-nums text-secondary">{orderIds.length}</span>}
-            </div>
-            {orderIds.length === 0 ? (
-              <p className="text-sm text-secondary">{t.workspace.noReceipts}</p>
-            ) : (
-              <ul className="divide-y divide-line">
-                {[...orderIds].reverse().map((orderId) => {
-                  const order = ordersById[orderId];
-                  return (
-                    <li key={orderId}>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenOrder(orderId)}
-                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-2 py-2.5 text-left text-sm transition-colors hover:bg-recess"
-                      >
-                        <span className="min-w-0">
-                          <span className="block break-words font-medium">{order ? t.shops[order.shop] : t.approval.order} #{orderId}</span>
-                          {order && (
-                            <span className="block text-xs text-secondary">
-                              {order.status === "awaiting_approval" && blockedAfterApproval.has(orderId)
-                                ? t.approval.blockedStatus
-                                : t.orderStatus[order.status]}
-                            </span>
-                          )}
-                        </span>
-                        {order && <span className="shrink-0 font-medium tabular-nums">{formatLari(order.total)}</span>}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-        </aside>
+        </section>
       </main>
 
-      <nav
-        aria-label={t.workspace.navigation}
-        data-active-panel={mobilePanel}
-        className="workspace-tabs relative isolate grid shrink-0 grid-cols-3 gap-1 border-t border-line bg-surface px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
-      >
-        <div className="workspace-tab-track" aria-hidden="true"><span /></div>
-        {(["mandate", "gate", "receipts"] as const).map((panel) => (
-          <button
-            key={panel}
-            type="button"
-            aria-pressed={mobilePanel === panel}
-            aria-controls={"workspace-" + panel}
-            onClick={() => setMobilePanel(panel)}
-            className="relative flex min-h-[50px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-recess/45 aria-pressed:text-ink"
-          >
-            <WorkspaceIcon name={panel} />
-            <span className="flex flex-wrap items-baseline justify-center gap-x-1">
-              {t.workspace[panel]}
-              {panel === "gate" && pendingApprovals.length > 0 && (
-                <span className="font-semibold tabular-nums text-warning">({pendingApprovals.length})</span>
-              )}
-            </span>
-          </button>
-        ))}
-      </nav>
-
-      <OrderDrawer
-        open={drawerOpen}
-        orderIds={orderIds}
-        orders={ordersById}
-        blockedAfterApproval={blockedAfterApproval}
-        onOrderLoaded={rememberOrder}
-        selectedOrderId={selectedOrderId}
-        onSelectOrder={setSelectedOrderId}
-        onClose={() => setDrawerOpen(false)}
-        onOrderUpdated={(orderId, patch) => {
+      <OrderDrawer open={drawerOpen} orderIds={orderIds} orders={ordersById} blockedAfterApproval={blockedAfterApproval}
+        onOrderLoaded={rememberOrder} selectedOrderId={selectedOrderId} onSelectOrder={setSelectedOrderId}
+        onClose={() => setDrawerOpen(false)} onOrderUpdated={(orderId, patch) => {
           updateOrder(orderId, patch);
-          refreshMandate();
-        }}
-      />
-
-      <DemoPanel
-        open={demoOpen}
-        settings={demoSettings}
-        orders={ordersList}
-        onClose={() => setDemoOpen(false)}
-        onSettingsChange={setDemoSettings}
-        onResetDone={handleDemoResetDone}
-        onRefreshState={() => {
-          refreshMandate();
-          refreshApprovals();
-        }}
-      />
+          void refreshMandate();
+        }} />
+      <DemoPanel open={demoOpen} settings={demoSettings} orders={ordersList} onClose={() => setDemoOpen(false)}
+        onSettingsChange={setDemoSettings} onResetDone={handleDemoResetDone} onRefreshState={() => {
+          void refreshMandate();
+          void refreshApprovals();
+        }} />
     </div>
   );
 }

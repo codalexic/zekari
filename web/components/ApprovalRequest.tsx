@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { Approval, Order } from "@zekari/shared";
-import { MOCK_CHAIN } from "@/lib/api";
+import { getOrder, MOCK_CHAIN } from "@/lib/api";
 import { formatLari, formatTime, SHOP_META } from "@/lib/format";
 import { useLang } from "@/lib/lang";
 import { GateRoute } from "./GateMotion";
@@ -9,16 +10,8 @@ import { StatusChip } from "./StatusChip";
 import { WorkspaceIcon } from "./WorkspaceIcon";
 
 export function ApprovalRequest({
-  approval,
-  order,
-  demoOwner,
-  animateRoute,
-  submitting,
-  active,
-  statusText,
-  error,
-  onDecide,
-  onOpenOrder,
+  approval, order, demoOwner, animateRoute, submitting, active, statusText, error,
+  onDecide, onOpenOrder, onOrderLoaded,
 }: {
   approval: Approval;
   order?: Order;
@@ -30,70 +23,76 @@ export function ApprovalRequest({
   error: string | null;
   onDecide: (approvalId: string, approve: boolean, usePhantom: boolean) => Promise<void>;
   onOpenOrder: (orderId: string) => void;
+  onOrderLoaded: (order: Order) => void;
 }) {
   const { t } = useLang();
-  const isBank = approval.shop === "saxli";
-  const usePhantom = !MOCK_CHAIN && !isBank;
+  const [lookup, setLookup] = useState<"missing" | "error" | null>(null);
+  const [retry, setRetry] = useState(0);
+  const orderId = approval.order_id;
+  const usePhantom = !MOCK_CHAIN && approval.shop !== "saxli";
+  const matching = Boolean(order && order.shop === approval.shop && order.total === approval.total && order.items.length);
+  const canApprove = matching && !submitting;
+
+  useEffect(() => {
+    if (order) return;
+    const controller = new AbortController();
+    setLookup(null);
+    getOrder(orderId, controller.signal).then((result) => {
+      if (controller.signal.aborted) return;
+      if (result) onOrderLoaded(result);
+      else setLookup("missing");
+    }).catch(() => {
+      if (!controller.signal.aborted) setLookup("error");
+    });
+    return () => controller.abort();
+  }, [order, orderId, onOrderLoaded, retry]);
 
   return (
-    <article className="min-w-0 overflow-hidden rounded-xl border border-line-strong bg-surface">
-      <header className="px-4 pb-3 pt-4 sm:px-5 sm:pt-5">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <div className="min-w-0">
-            <h3 className="break-words text-card-title font-semibold">{t.shops[approval.shop]}</h3>
-            <p className="mt-1 text-sm text-secondary">{SHOP_META[approval.shop].railLabel}</p>
-          </div>
-          <p className="text-amount font-medium tabular-nums">{formatLari(approval.total)}</p>
-        </div>
-        {order && order.items.length > 0 && (
-          <p className="mt-2 break-words text-sm text-secondary">
-            {order.items.map((item) => item.sku + " × " + item.qty).join(", ")}
-          </p>
-        )}
-      </header>
-      <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-y border-line bg-recess/45 px-4 py-1.5 sm:px-5">
+    <article className="authorization-sheet" aria-label={t.approval.title}>
+      <div className="authorization-face">
         <StatusChip decision="approval" />
-        <GateRoute state="approval" animate={animateRoute} />
+        <h2>{t.shops[approval.shop]}</h2>
+        <p className="authorization-total">{formatLari(approval.total)}</p>
+        <p className="authorization-rail">{SHOP_META[approval.shop].railLabel}</p>
+        <div className="authorization-optic"><GateRoute state="approval" animate={animateRoute} /></div>
       </div>
-      <div className="px-4 pb-4 pt-3 sm:px-5">
-        <p className="mb-2 text-sm leading-relaxed text-secondary">{t.approval.desc}</p>
-        <details className="ui-disclosure">
-          <summary>
-            {t.product.details}
-            <WorkspaceIcon name="chevron" size={16} />
-          </summary>
-          <dl className="space-y-2 pb-3 text-sm">
-            <div className="flex flex-wrap justify-between gap-x-2">
-              <dt className="text-secondary">{t.approval.order}</dt>
-              <dd className="break-all font-mono text-xs">#{approval.order_id}</dd>
-            </div>
-            <div className="flex flex-wrap justify-between gap-x-2">
-              <dt className="text-secondary">{t.approval.requestedAt}</dt>
-              <dd><time dateTime={approval.created_at}>{formatTime(approval.created_at)}</time></dd>
-            </div>
-          </dl>
-          {!order && (
-            <button type="button" onClick={() => onOpenOrder(approval.order_id)} className="ui-button ui-quiet mb-2">
-              {t.approval.viewOrder}
-            </button>
-          )}
-        </details>
-
-        {active && statusText && <p role="status" className="mb-3 text-sm text-secondary">{statusText}</p>}
-        {error && <p role="alert" className="mb-3 break-words text-sm text-danger">{error}</p>}
-
-        <div aria-busy={active} className="mt-2 flex flex-wrap justify-end gap-2">
-          <button type="button" disabled={submitting} onClick={() => onDecide(approval.approval_id, false, false)} className="ui-button ui-outline">
-            {t.approval.reject}
+      <div className="authorization-evidence">
+        <h3>{t.approval.items}</h3>
+        {order ? (
+          <ul className="authorization-items">
+            {order.items.map((item, index) => (
+              <li key={item.sku + "-" + index}>
+                <span>{item.sku} × {item.qty}</span>
+                <span>{formatLari(item.unit_price * item.qty)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : lookup ? (
+          <p role="status" className="text-sm text-secondary">
+            {lookup === "missing" ? t.drawer.orderUnavailable : t.drawer.loadFailed}
+            {lookup === "error" && <button type="button" className="ui-button ui-quiet" onClick={() => setRetry(retry + 1)}>{t.leftPanel.retry}</button>}
+          </p>
+        ) : <p role="status" className="text-sm text-secondary">{t.drawer.loadingOrder}</p>}
+        {order && !matching && <p role="alert" className="text-sm text-danger">{t.studio.orderMismatch}</p>}
+        <div className="authorization-meta">
+          <time dateTime={approval.created_at}>{formatTime(approval.created_at)}</time>
+          <button type="button" className="ui-button ui-quiet !min-h-9 !px-1" onClick={() => onOpenOrder(orderId)}>
+            {t.studio.orderDecision}<WorkspaceIcon name="arrow" size={14} />
           </button>
-          <button type="button" disabled={submitting} onClick={() => onDecide(approval.approval_id, true, usePhantom)} className="ui-button ui-primary">
-            {usePhantom ? t.approval.approvePhantom : t.approval.approve}
+        </div>
+        {active && statusText && <p role="status" className="text-sm text-secondary">{statusText}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        <div className="authorization-actions" aria-busy={active}>
+          <button type="button" className="ui-button ui-outline" disabled={submitting}
+            onClick={() => onDecide(approval.approval_id, false, false)}>{t.approval.reject}</button>
+          <button type="button" className="studio-primary" disabled={!canApprove}
+            onClick={() => onDecide(approval.approval_id, true, usePhantom)}>
+            {usePhantom ? t.approval.approvePhantom : t.approval.approve}<WorkspaceIcon name="arrow" size={17} />
           </button>
         </div>
         {usePhantom && demoOwner && (
-          <button type="button" disabled={submitting} onClick={() => onDecide(approval.approval_id, true, false)} className="ui-button ui-quiet mt-2">
-            {t.approval.fallbackDemoOwner}
-          </button>
+          <button type="button" className="ui-button ui-quiet" disabled={!canApprove}
+            onClick={() => onDecide(approval.approval_id, true, false)}>{t.approval.fallbackDemoOwner}</button>
         )}
       </div>
     </article>

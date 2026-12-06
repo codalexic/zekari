@@ -315,10 +315,9 @@ export function OrderDrawer({
       className="order-drawer fixed inset-y-0 left-auto right-0 m-0 h-full max-h-dvh w-full max-w-lg overflow-hidden border-l border-line bg-surface p-0 text-ink shadow-xl"
     >
       <div className="flex h-full min-h-0 flex-col">
-        <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+        <header className="drawer-head flex items-start justify-between gap-3 px-5 py-5 sm:px-6">
           <div>
             <h2 id="order-drawer-title" className="text-panel-title font-medium">{t.drawer.title}</h2>
-            <p className="mt-1 text-sm text-secondary">{t.drawer.subtitle}</p>
           </div>
           <button type="button" onClick={onClose} aria-label={t.drawer.close} className="ui-button ui-quiet !p-2">
             <WorkspaceIcon name="close" />
@@ -365,7 +364,7 @@ export function OrderDrawer({
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-ink/15 bg-surface p-4">
+              <div className="utility-panel">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <span className="break-all font-mono text-[11px] text-muted">

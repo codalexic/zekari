@@ -1,6 +1,6 @@
 /* The same threshold identifies a check, an owner hold, and the payment outcome. */
 :root {
-  --gate-route-duration: 480ms;
+  --gate-route-duration: 590ms;
   --gate-route-ease: cubic-bezier(.28, .08, .22, 1);
 }
 
@@ -8,7 +8,7 @@
   --gate-route-surface: rgb(var(--surface));
   display: block;
   flex: none;
-  inline-size: clamp(5rem, 20vw, 7.125rem);
+  inline-size: clamp(5.625rem, 29vw, 8.25rem);
   block-size: auto;
   color: rgb(var(--secondary));
   pointer-events: none;
@@ -25,26 +25,44 @@
   stroke-linecap: round;
 }
 
-.gate-aperture {
-  fill: rgb(var(--blush) / .2);
-  stroke: rgb(var(--secondary) / .65);
-  stroke-width: 1.15;
-  stroke-linejoin: round;
+.gate-glass-light { stop-color: rgb(var(--glass-highlight) / .94); }
+.gate-glass-center { stop-color: rgb(var(--glass-face) / .81); }
+.gate-glass-shade { stop-color: rgb(var(--blush) / .57); }
+.gate-edge-light { stop-color: rgb(var(--glass-highlight) / .94); }
+.gate-edge-center { stop-color: rgb(var(--glass-edge) / .66); }
+.gate-edge-dark { stop-color: rgb(var(--glass-shadow) / .28); }
+.gate-route[data-state="allow"] .gate-glass-shade { stop-color: rgb(var(--approved-tint)); }
+
+@media (prefers-color-scheme: dark) {
+  .gate-glass-light { stop-color: rgb(var(--glass-highlight) / .43); }
+  .gate-glass-shade { stop-color: rgb(var(--glass-face) / .92); }
+  .gate-edge-light { stop-color: rgb(var(--glass-highlight) / .49); }
+  .gate-edge-dark { stop-color: rgb(var(--glass-edge) / .46); }
 }
 
-.gate-route[data-state="allow"] .gate-aperture {
-  fill: rgb(var(--approved-tint));
-  stroke: rgb(var(--approved) / .7);
+.gate-lens-foot { fill: rgb(var(--glass-shadow) / .12); }
+
+.gate-lens-specular,
+.gate-lens-refraction,
+.gate-lens-caustic {
+  stroke-linecap: round;
+  stroke-width: 1.2;
 }
+
+.gate-lens-refraction { stroke: rgb(var(--secondary) / .38); }
+.gate-lens-specular { stroke: var(--glass-rim); }
+.gate-lens-caustic { stroke: rgb(var(--glass-highlight) / .38); }
 
 .gate-route-line,
-.gate-route-pulse {
+.gate-route-pulse,
+.gate-route-pulse-core {
   stroke: currentColor;
   stroke-linecap: round;
   stroke-width: 1.5;
 }
 
-.gate-route-pulse { display: none; }
+.gate-route-pulse,
+.gate-route-pulse-core { display: none; }
 
 .gate-route-end,
 .gate-route-origin { fill: currentColor; }
@@ -63,66 +81,48 @@
   display: none;
 }
 
-.workspace-tabs {
-  --tab-offset: 0px;
-}
-
-.workspace-tabs[data-active-panel="gate"] {
-  --tab-offset: calc(100% + .25rem);
-}
-
-.workspace-tabs[data-active-panel="receipts"] {
-  --tab-offset: calc(200% + .5rem);
-}
-
-.workspace-tab-track {
-  position: absolute;
-  z-index: -1;
-  inset: .375rem .5rem max(.375rem, env(safe-area-inset-bottom));
-  pointer-events: none;
-}
-
-.workspace-tab-track > span {
-  display: block;
-  width: calc((100% - .5rem) / 3);
-  height: 100%;
-  transform: translateX(var(--tab-offset));
-  border-radius: 6px;
-  background: rgb(var(--recess));
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .gate-route[data-animate] .gate-route-line {
     stroke-dasharray: 1;
     animation: gate-route-draw var(--gate-route-duration) var(--gate-route-ease) both;
   }
 
-  .gate-route[data-animate] .gate-route-pulse {
+  .gate-route[data-animate] .gate-route-pulse,
+  .gate-route[data-animate] .gate-route-pulse-core {
     display: block;
-    stroke-width: 2.75;
-    stroke-dasharray: .09 1.09;
-    animation: gate-route-passage 520ms var(--gate-route-ease) both;
+    stroke-width: 3.7;
+    stroke-dasharray: .13 1.13;
+    animation: gate-route-passage var(--gate-route-duration) var(--gate-route-ease) both;
+  }
+
+  .gate-route[data-animate] .gate-route-pulse-core {
+    stroke-width: 1.3;
+    stroke: rgb(var(--glass-highlight) / .85);
   }
 
   .gate-route[data-animate] .gate-route-end {
     transform-box: fill-box;
     transform-origin: center;
-    animation: gate-route-arrive 190ms var(--ease-out) 290ms both;
+    animation: gate-route-arrive 180ms var(--glass-ease) 230ms both;
   }
 
   .gate-route[data-state="allow"][data-animate] .gate-route-end {
-    animation-delay: 410ms;
+    animation-delay: 485ms;
   }
 
-  .gate-route[data-state="allow"][data-animate] .gate-aperture {
+  .gate-route[data-state="allow"][data-animate] .gate-lens-contour {
+    animation: gate-aperture-open 665ms var(--gate-route-ease) both;
+  }
+
+  .gate-route[data-state="allow"][data-animate] .gate-lens-caustic {
     transform-box: fill-box;
-    transform-origin: center;
-    animation: gate-aperture-open 530ms var(--gate-route-ease) both;
+    transform-origin: right;
+    animation: gate-glass-contact 625ms var(--gate-route-ease) both;
   }
 
-  .gate-route[data-state="block"] { --gate-route-duration: 330ms; }
-  .gate-route[data-state="approval"] { --gate-route-duration: 400ms; }
-  .gate-route[data-state="checking"] { --gate-route-duration: 410ms; }
+  .gate-route[data-state="block"] { --gate-route-duration: 365ms; }
+  .gate-route[data-state="approval"] { --gate-route-duration: 425ms; }
+  .gate-route[data-state="checking"] { --gate-route-duration: 435ms; }
 
   .budget-amount[data-change] {
     --budget-travel: .76em;
@@ -144,9 +144,6 @@
     animation: budget-amount-out 300ms var(--ease-out) both;
   }
 
-  .workspace-tab-track > span {
-    transition: transform var(--duration-base) var(--ease-out);
-  }
 }
 
 @keyframes gate-route-draw {
@@ -155,24 +152,31 @@
 }
 
 @keyframes gate-route-passage {
-  0% { stroke-dashoffset: .09; }
-  100% { stroke-dashoffset: -1.02; }
+  0% { stroke-dashoffset: .13; }
+  100% { stroke-dashoffset: -1.07; }
 }
 
 @keyframes gate-route-arrive {
-  from { opacity: 0; transform: scale(.65); }
-  to { opacity: 1; transform: scale(1); }
+  0% { opacity: 0; transform: scale(.66); }
+  65% { opacity: 1; transform: scale(1.14); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 @keyframes gate-aperture-open {
   0%, 100% {
-    d: path("M57 30V13C57 7 60 4 64 4S71 7 71 13V30C68 28 66 28 64 28S60 28 57 30Z");
-    transform: scaleX(1);
+    d: path("M56 35V16C56 8 62 4 69 4S82 8 82 16V35C77 33 73 32 69 32S61 33 56 35Z");
   }
-  42%, 60% {
-    d: path("M55 30V13C55 7 59 3 64 3S73 7 73 13V30C69 27 66 27 64 27S59 27 55 30Z");
-    transform: scaleX(1.13);
+  37%, 55% {
+    d: path("M53 34V16C53 7 61 5 69 5S85 7 85 16V34C80 32 74 31 69 31S58 32 53 34Z");
   }
+  78% {
+    d: path("M57 35V15C57 8 62 3.5 69 3.5S81 8 81 15V35C76 33 73 32 69 32S62 33 57 35Z");
+  }
+}
+
+@keyframes gate-glass-contact {
+  0%, 100% { opacity: .75; transform: scaleX(1); }
+  41%, 57% { opacity: 1; transform: scaleX(1.46); }
 }
 
 @keyframes budget-amount-in {
