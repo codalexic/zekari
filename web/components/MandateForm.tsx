@@ -19,9 +19,10 @@ export function MandateForm({
   error: string | null;
 }) {
   const { t } = useLang();
-  const [maxTotalGel, setMaxTotalGel] = useState(initialMandate ? String(initialMandate.max_total / 100) : "");
-  const [maxPerTxGel, setMaxPerTxGel] = useState(initialMandate ? String(initialMandate.max_per_tx / 100) : "");
-  const [thresholdGel, setThresholdGel] = useState(initialMandate ? String(initialMandate.approval_threshold / 100) : "");
+  // a new mandate starts from the demo values (PLAN §6): 2000 ₾ budget and per order, approval above 1500 ₾
+  const [maxTotalGel, setMaxTotalGel] = useState(initialMandate ? String(initialMandate.max_total / 100) : "2000");
+  const [maxPerTxGel, setMaxPerTxGel] = useState(initialMandate ? String(initialMandate.max_per_tx / 100) : "2000");
+  const [thresholdGel, setThresholdGel] = useState(initialMandate ? String(initialMandate.approval_threshold / 100) : "1500");
   const [categories, setCategories] = useState<Category[]>(initialMandate?.categories ?? ["electronics"]);
   const [shops, setShops] = useState<Shop[]>(initialMandate?.shops ?? ["techhub", "saxli"]);
   const [expiresLocal, setExpiresLocal] = useState(() => {
@@ -29,7 +30,7 @@ export function MandateForm({
     if (!expires || expires.getTime() <= Date.now()) return nextFridayLocalInput();
     return new Date(expires.getTime() - expires.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
   });
-  const [task, setTask] = useState(initialMandate?.task ?? "");
+  const [task, setTask] = useState(initialMandate?.task ?? t.mandateForm.defaultIntent);
   const [localError, setLocalError] = useState<string | null>(null);
 
   function toggleCategory(cat: Category) {
@@ -61,8 +62,16 @@ export function MandateForm({
       setLocalError(t.mandateForm.errPerTx);
       return;
     }
+    if (maxPerTx > maxTotal) {
+      setLocalError(t.mandateForm.errPerTxOverBudget);
+      return;
+    }
     if (!thresholdGel.trim() || !Number.isSafeInteger(threshold) || threshold < 0) {
       setLocalError(t.mandateForm.errThreshold);
+      return;
+    }
+    if (threshold > maxPerTx) {
+      setLocalError(t.mandateForm.errThresholdOverPerTx);
       return;
     }
     if (Number.isNaN(expiresDate.getTime()) || expiresDate.getTime() <= Date.now()) {

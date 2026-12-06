@@ -27,6 +27,18 @@ mandateRoutes.post("/mandates", async (req, res) => {
     return;
   }
   const params = parsed.data;
+  // limits that contradict each other: a per-order cap above the budget, or approval that can never trigger
+  const contradiction =
+    params.max_per_tx > params.max_total
+      ? "max_per_tx is above max_total"
+      : params.approval_threshold > params.max_per_tx
+        ? "approval_threshold is above max_per_tx, so approval would never be asked"
+        : null;
+  if (contradiction) {
+    audit({ actor: "human", action: "create_mandate", decision: "block", reason: `INTERNAL_ERROR: ${contradiction}`, input: params });
+    res.status(400).json({ error: contradiction });
+    return;
+  }
   try {
     const { mandate, tx } = await vault.createMandate(params, OWNER);
     audit({ actor: "human", action: "create_mandate", decision: "allow", reason: `mandate ${mandate.mandate_id} tx=${tx}`, input: params });
