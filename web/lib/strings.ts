@@ -430,7 +430,7 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     chat: {
       title: "სავაჭრო აგენტი",
-      subtitle: "Claude Sonnet 5.5 · მხოლოდ Zekari Shield MCP-ის გავლით",
+      subtitle: "Claude Sonnet 5.5 / Gemini · მხოლოდ Zekari Shield MCP-ის გავლით",
       working: "მუშაობს...",
       ready: "მზადაა",
       emptyTitle: "უთხარი აგენტს რა იყიდოს",
@@ -770,7 +770,7 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     chat: {
       title: "Shopping Agent",
-      subtitle: "Claude Sonnet 5.5 · Gateway MCP only",
+      subtitle: "Claude Sonnet 5.5 / Gemini · Gateway MCP only",
       working: "Working...",
       ready: "Ready",
       emptyTitle: "Tell the agent what to buy",
