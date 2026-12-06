@@ -16,13 +16,15 @@ export function formatTime(iso: string): string {
   return d.toLocaleTimeString("ka-GE", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
 }
 
-export function formatCountdown(ms: number): string {
+export function formatCountdown(ms: number, lang: "ka" | "en" = "ka"): string {
   if (ms <= 0) return "00:00";
   const totalSec = Math.floor(ms / 1000);
   const days = Math.floor(totalSec / 86_400);
   const hours = Math.floor((totalSec % 86_400) / 3600);
   const mins = Math.floor((totalSec % 3600) / 60);
   const secs = totalSec % 60;
+  if (lang === "en" && days > 0) return `${days}d ${hours}h`;
+  if (lang === "en" && hours > 0) return `${hours}h ${String(mins).padStart(2, "0")}m`;
   if (days > 0) return `${days}დ ${hours}სთ`;
   if (hours > 0) return `${hours}სთ ${String(mins).padStart(2, "0")}წთ`;
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;

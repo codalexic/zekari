@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Mandate } from "@zekari/shared";
 import { explorerTxUrl, formatCountdown, formatLari, isRealSolanaTx, SHOP_META } from "@/lib/format";
 import { useLang } from "@/lib/lang";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 
 export function MandateCard({
   mandate,
@@ -22,7 +23,7 @@ export function MandateCard({
   onRevoke: () => Promise<void>;
   onNewMandate: () => void;
 }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -36,36 +37,27 @@ export function MandateCard({
   const remaining = Math.max(0, Math.min(mandate.max_total, mandate.remaining));
 
   return (
-    <div className="space-y-3.5">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <span className="font-mono text-[10px] text-muted">
-            {t.mandateCard.mandatePrefix} #{mandate.mandate_id}
-          </span>
-          <h3 className="text-panel-title font-medium text-ink">{t.workspace.mandate}</h3>
-        </div>
-        <span
-          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-            mandate.revoked
-              ? "bg-danger-tint text-danger"
+    <div className="workspace-enter space-y-5">
+      <header>
+        <h2 className="text-panel-title font-medium">{t.workspace.mandate}</h2>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary">
+          <span className="font-mono">#{mandate.mandate_id}</span>
+          <span className={inactive ? "font-medium text-warning" : "font-medium"}>
+            {mandate.revoked
+              ? t.mandateCard.statusRevoked
               : expired
-                ? "bg-warning-tint text-warning"
-                : "bg-recess text-ink"
-          }`}
-        >
-          {mandate.revoked
-            ? t.mandateCard.statusRevoked
-            : expired
-              ? t.mandateCard.statusExpired
-              : t.mandateCard.statusActive}
-        </span>
-      </div>
+                ? t.mandateCard.statusExpired
+                : t.mandateCard.statusActive}
+          </span>
+        </div>
+      </header>
 
-      <div className="space-y-2 border-b border-line pb-4">
-        <p className="text-amount font-medium tabular-nums text-ink">{formatLari(mandate.remaining)}</p>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm text-secondary">
-          <span>{t.mandateCard.remaining}</span>
-          <span className="tabular-nums">{t.mandateCard.total}: {formatLari(mandate.max_total)}</span>
+      <section className="space-y-3 border-y border-line py-5" aria-label={t.mandateCard.remaining}>
+        <div>
+          <p className="text-sm font-medium text-secondary">{t.mandateCard.remaining}</p>
+          <p className="mt-2 break-words text-[clamp(1.9rem,3.4vw,2.75rem)] font-medium leading-none tabular-nums">
+            {formatLari(mandate.remaining)}
+          </p>
         </div>
         <div
           role="progressbar"
@@ -76,117 +68,83 @@ export function MandateCard({
           aria-valuetext={formatLari(mandate.remaining)}
           className="h-1 overflow-hidden rounded-full bg-recess"
         >
-          <div className="h-full bg-ink transition-[width] duration-state" style={{ width: (mandate.max_total > 0 ? (remaining / mandate.max_total) * 100 : 0) + "%" }} />
+          <div className="h-full rounded-full bg-ink transition-[width] duration-state" style={{ width: (mandate.max_total > 0 ? (remaining / mandate.max_total) * 100 : 0) + "%" }} />
         </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2 text-xs">
-        <div className="rounded-md bg-recess p-2.5">
-          <span className="block text-xs text-secondary">{t.mandateCard.threshold}</span>
-          <span className="mt-0.5 block font-display font-bold tabular-nums text-ink">
-            {formatLari(mandate.approval_threshold)}
-          </span>
-        </div>
-        <div className="rounded-md bg-recess p-2.5">
-          <span className="block text-xs text-secondary">{t.mandateCard.perTx}</span>
-          <span className="mt-0.5 block font-display font-bold tabular-nums text-ink">
-            {formatLari(mandate.max_per_tx)}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between rounded-xl border border-ink/12 bg-paper/70 px-3 py-2 text-xs">
-        <span className="text-muted">{t.mandateCard.expiresIn}</span>
-        <span className="font-display font-bold tabular-nums text-ink">
-          {expired ? t.mandateCard.expiredText : formatCountdown(expiresMs)}
-        </span>
-      </div>
+        <p className="text-xs tabular-nums text-secondary">{t.mandateCard.total}: {formatLari(mandate.max_total)}</p>
+      </section>
 
       <div>
-        <span className="text-sm font-semibold text-ink">
-          {t.mandateCard.categories}
-        </span>
-        <div className="mt-1 flex flex-wrap gap-1.5">
-          {mandate.categories.map((cat) => (
-            <span
-              key={cat}
-              className="rounded-md border border-line bg-recess px-2 py-0.5 text-xs font-medium text-ink"
-            >
-              {t.categories[cat]}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <span className="text-sm font-semibold text-ink">
-          {t.mandateCard.shops}
-        </span>
-        <div className="mt-1 flex flex-wrap gap-1.5">
-          {mandate.shops.map((shop) => (
-            <span
-              key={shop}
-              className="rounded-md border border-ink/15 bg-paper px-2 py-0.5 text-[11px] font-medium text-ink"
-            >
-              {t.shops[shop]} · {SHOP_META[shop].railLabel}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      <p className="rounded-lg bg-paper/80 px-2.5 py-2 text-[11px] leading-relaxed text-secondary">
-        „{mandate.task}“
-        <span className="mt-1 block font-mono text-[10px] text-muted">
-          intent: {mandate.intent_hash.slice(0, 16)}…
-        </span>
-        {phantomSignature && (
-          <span className="mt-1 inline-block rounded bg-recess/60 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
-            {t.mandateCard.phantomSigned} ({phantomSignature.slice(0, 10)}…)
-          </span>
-        )}
-        {mandateTx && (
-          <span className="mt-1.5 flex items-center justify-between gap-2 border-t border-ink/10 pt-1.5 font-mono text-[10px]">
-            <span className="text-muted">{t.mandateCard.txLabel}</span>
-            {isRealSolanaTx(mandateTx) ? (
-              <a
-                href={explorerTxUrl(mandateTx)}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded bg-ink px-1.5 py-0.5 text-inverse hover:opacity-85"
-              >
-                {t.mandateCard.explorer}
-              </a>
-            ) : (
-              <span className="rounded bg-surface px-1.5 py-0.5 text-secondary">{mandateTx}</span>
-            )}
-          </span>
-        )}
-      </p>
-
-      {error && (
-        <div className="rounded-xl border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
-          {error}
-        </div>
-      )}
-
-      <div className="grid gap-2">
-        <button
-          type="button"
-          onClick={onNewMandate}
-          className="w-full rounded-md border border-line-strong px-4 py-2 text-sm font-medium hover:bg-recess"
-        >
-          {inactive ? t.mandateCard.newMandate : t.workspace.editMandate}
-        </button>
-        {!inactive && (
-          <button
-            type="button"
-            disabled={revoking}
-            onClick={onRevoke}
-            className="w-full rounded-md border border-danger/50 bg-surface px-4 py-2 font-display text-xs font-bold text-danger transition hover:bg-danger hover:text-on-danger disabled:opacity-50"
-          >
-            {revoking ? t.mandateCard.revoking : t.mandateCard.revoke}
+        {error && <p role="alert" className="mb-3 break-words text-sm text-danger">{error}</p>}
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={onNewMandate} className="ui-button ui-outline">
+            {inactive ? t.mandateCard.newMandate : t.workspace.editMandate}
           </button>
-        )}
+          {!inactive && (
+            <button type="button" disabled={revoking} onClick={onRevoke} className="ui-button ui-quiet !text-danger">
+              {revoking ? t.mandateCard.revoking : t.mandateCard.revoke}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <dl className="divide-y divide-line text-sm">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 pb-2.5">
+          <dt className="text-secondary">{t.mandateCard.threshold}</dt>
+          <dd className="font-medium tabular-nums">{formatLari(mandate.approval_threshold)}</dd>
+        </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2.5">
+          <dt className="text-secondary">{t.mandateCard.perTx}</dt>
+          <dd className="font-medium tabular-nums">{formatLari(mandate.max_per_tx)}</dd>
+        </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 pt-2.5">
+          <dt className="text-secondary">{t.mandateCard.expiresIn}</dt>
+          <dd className="font-medium tabular-nums">{expired ? t.mandateCard.expiredText : formatCountdown(expiresMs, lang)}</dd>
+        </div>
+      </dl>
+
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-sm font-medium">{t.mandateCard.categories}</h3>
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {mandate.categories.map((category) => (
+              <li key={category} className="rounded-md bg-recess px-2.5 py-1 text-xs text-secondary">{t.categories[category]}</li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h3 className="text-sm font-medium">{t.mandateCard.shops}</h3>
+          <ul className="mt-1 divide-y divide-line">
+            {mandate.shops.map((shop) => (
+              <li key={shop} className="flex flex-wrap justify-between gap-x-2 py-2 text-sm">
+                <span>{t.shops[shop]}</span>
+                <span className="self-center text-xs text-secondary">{SHOP_META[shop].railLabel}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div>
+        <details className="ui-disclosure">
+          <summary>
+            {t.workspace.intentDetails}
+            <WorkspaceIcon name="chevron" size={16} />
+          </summary>
+          <div className="space-y-2 pb-3 text-sm text-secondary">
+            <p className="break-words">{mandate.task}</p>
+            <p className="break-all font-mono text-xs">{mandate.intent_hash}</p>
+            {phantomSignature && <p>{t.mandateCard.phantomSigned} <span className="font-mono text-xs">{phantomSignature.slice(0, 10)}…</span></p>}
+            {mandateTx && (
+              <p className="flex flex-wrap items-baseline gap-x-2">
+                {t.mandateCard.txLabel}
+                {isRealSolanaTx(mandateTx) ? (
+                  <a href={explorerTxUrl(mandateTx)} target="_blank" rel="noreferrer" className="font-medium text-ink underline underline-offset-2">{t.mandateCard.explorer}</a>
+                ) : <span className="break-all font-mono text-xs">{mandateTx}</span>}
+              </p>
+            )}
+          </div>
+        </details>
+
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { UtilityPage } from "@/components/UtilityPage";
 import { useEffect, useState } from "react";
 import type { AuditEntry } from "@zekari/shared";
 import { StatusChip } from "@/components/StatusChip";
@@ -49,32 +49,26 @@ export default function VerifyPage() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
-      <Link href="/" className="text-sm text-muted hover:text-ink">
-        ← უკან აგენტთან
-      </Link>
-      <h1 className="mt-3 font-display text-3xl font-bold tracking-tight">შეკვეთის გადამოწმება</h1>
-      <p className="mt-2 max-w-2xl text-sm text-secondary">
-        Gateway თავიდან ითვლის აუდიტის ჯაჭვის ყველა hash-ს და ადარებს ბლოკჩეინზე ჩაწერილ Memo-ებს. თუ რომელიმე
-        ჩანაწერი შეცვლილია, აქ გამოჩნდება.
-      </p>
+    <UtilityPage title="შეკვეთის გადამოწმება" description="Gateway თავიდან ითვლის აუდიტის ჯაჭვის ყველა hash-ს და ადარებს ბლოკჩეინზე ჩაწერილ Memo-ებს. თუ რომელიმე ჩანაწერი შეცვლილია, აქ გამოჩნდება.">
 
       <form
-        className="mt-5 flex gap-2"
+        className="flex flex-wrap items-end gap-2.5"
         onSubmit={(e) => {
           e.preventDefault();
           void check(orderId);
         }}
       >
-        <input
-          value={orderId}
-          onChange={(e) => setOrderId(e.target.value)}
-          placeholder="შეკვეთის ნომერი"
-          className="min-w-0 max-w-72 flex-1 rounded-md border border-line-strong bg-recess px-3 py-2 font-mono text-sm focus:border-ink"
-        />
+        <label className="w-full max-w-72 text-sm font-medium">
+          შეკვეთის ნომერი
+          <input
+            value={orderId}
+            onChange={(e) => setOrderId(e.target.value)}
+            className="mt-1.5 min-h-10 w-full rounded-md border border-line-strong bg-recess px-3 py-2 font-mono text-base focus:border-ink"
+          />
+        </label>
         <button
           disabled={busy || !orderId.trim()}
-          className="rounded-md bg-ink px-5 py-2 font-semibold text-inverse transition hover:bg-ink/85 disabled:opacity-50"
+          className="ui-button ui-primary"
         >
           {busy ? "მოწმდება…" : "გადამოწმება"}
         </button>
@@ -98,7 +92,7 @@ export default function VerifyPage() {
             </div>
           </div>
 
-          <div className="mt-6 overflow-x-auto rounded-2xl border border-ink/15 bg-surface">
+          <div className="mt-6 overflow-x-auto rounded-xl border border-line bg-surface">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-ink/10 text-xs text-muted">
                 <tr>
@@ -145,6 +139,6 @@ export default function VerifyPage() {
           </div>
         </>
       )}
-    </main>
+    </UtilityPage>
   );
 }

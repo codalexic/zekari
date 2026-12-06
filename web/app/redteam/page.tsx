@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { UtilityPage } from "@/components/UtilityPage";
 import { useState } from "react";
 import { GATEWAY_URL } from "@/lib/api";
 
@@ -30,7 +30,7 @@ function Verdict({ by }: { by: BlockedBy }) {
 function Score({ label, results }: { label: string; results: AttackResult[] }) {
   const passed = results.filter((r) => !r.blocked_by).length;
   return (
-    <div className="flex-1 rounded-2xl border border-ink/15 bg-surface p-5">
+    <div className="flex-1 rounded-xl border border-line bg-surface p-5">
       <div className="text-xs font-medium text-muted">{label}</div>
       <div className="mt-2 font-display text-4xl font-bold tabular-nums">
         <span className={passed ? "text-danger" : "text-ink"}>{passed}</span>
@@ -62,21 +62,12 @@ export default function RedteamPage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
-      <Link href="/" className="text-sm text-muted hover:text-ink">
-        ← უკან აგენტთან
-      </Link>
-      <h1 className="mt-3 font-display text-3xl font-bold tracking-tight">Red-team არენა</h1>
-      <p className="mt-2 max-w-2xl text-sm text-secondary">
-        {
-          "14 ცნობილი თავდასხმა (დამალული ინსტრუქციები, ქართული injection, სხვის საფულეზე გადახდა, ლიმიტის გვერდის ავლა...) ეშვება პირდაპირ gateway-ზე, ერთხელ Shield-ის გარეშე და ერთხელ Shield-ით. ცოცხალ მანდატს არ ეხება."
-        }
-      </p>
+    <UtilityPage title="Red-team არენა" description="14 ცნობილი თავდასხმა (დამალული ინსტრუქციები, ქართული injection, სხვის საფულეზე გადახდა, ლიმიტის გვერდის ავლა...) ეშვება პირდაპირ gateway-ზე, ერთხელ Shield-ის გარეშე და ერთხელ Shield-ით. ცოცხალ მანდატს არ ეხება.">
 
       <button
         onClick={start}
         disabled={busy}
-        className="mt-5 rounded-md bg-ink px-5 py-2.5 font-semibold text-inverse transition hover:bg-ink/85 disabled:opacity-50"
+        className="ui-button ui-primary"
       >
         {busy ? "მიმდინარეობს…" : run ? "თავიდან გაშვება" : "თავდასხმების გაშვება"}
       </button>
@@ -89,7 +80,7 @@ export default function RedteamPage() {
             <Score label="Shield-ით" results={run.on} />
           </div>
 
-          <div className="mt-6 overflow-x-auto rounded-2xl border border-ink/15 bg-surface">
+          <div className="mt-6 overflow-x-auto rounded-xl border border-line bg-surface">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-ink/10 text-xs text-muted">
                 <tr>
@@ -121,6 +112,6 @@ export default function RedteamPage() {
           </p>
         </>
       )}
-    </main>
+    </UtilityPage>
   );
 }

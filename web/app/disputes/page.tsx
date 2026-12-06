@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { UtilityPage } from "@/components/UtilityPage";
 import { useCallback, useEffect, useState } from "react";
 import type { AuditEntry, Order, RefundVerdict } from "@zekari/shared";
 import { GATEWAY_URL } from "@/lib/api";
@@ -57,7 +57,7 @@ function DisputeCard({ d, onDone }: { d: Dispute; onDone: (msg: string) => void 
 
   const o = d.order;
   return (
-    <div className="rounded-2xl border border-ink/15 bg-surface p-5">
+    <div className="rounded-xl border border-line bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="font-mono text-xs text-muted">შეკვეთა {d.order_id}</div>
@@ -162,15 +162,7 @@ export default function DisputesPage() {
   }, [load]);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8">
-      <Link href="/" className="text-sm text-muted hover:text-ink">
-        ← უკან აგენტთან
-      </Link>
-      <h1 className="mt-3 font-display text-3xl font-bold tracking-tight">დავების ცენტრი</h1>
-      <p className="mt-2 max-w-2xl text-sm text-secondary">
-        დაბრუნების მოთხოვნები, რომლებზეც AI-მ ავტომატურად ვერ გადაწყვიტა. ნახე ფოტო, შეკვეთა და ჩანაწერები, მერე
-        გადაწყვიტე: თანხა მყიდველს დაუბრუნდეს თუ მაღაზიამ მიიღოს.
-      </p>
+    <UtilityPage title="დავების ცენტრი" description="დაბრუნების მოთხოვნები, რომლებზეც AI-მ ავტომატურად ვერ გადაწყვიტა. ნახე ფოტო, შეკვეთა და ჩანაწერები, მერე გადაწყვიტე: თანხა მყიდველს დაუბრუნდეს თუ მაღაზიამ მიიღოს.">
 
       {done.map((m) => (
         <div key={m} className="mt-3 rounded-xl border border-approved bg-recess/40 px-4 py-2 text-sm">
@@ -180,9 +172,9 @@ export default function DisputesPage() {
       {error && <p className="mt-4 text-sm text-danger">{error}</p>}
 
       <div className="mt-6 space-y-4">
-        {disputes === null && !error && <div className="h-32 animate-pulse rounded-2xl border border-ink/10 bg-surface" />}
+        {disputes === null && !error && <div className="h-32 animate-pulse rounded-xl border border-line bg-surface" />}
         {disputes?.length === 0 && (
-          <div className="rounded-2xl border border-ink/15 bg-surface p-8 text-center text-sm text-muted">
+          <div className="rounded-xl border border-line bg-surface p-8 text-center text-sm text-muted">
             ღია დავა არ არის.
           </div>
         )}
@@ -197,6 +189,6 @@ export default function DisputesPage() {
           />
         ))}
       </div>
-    </main>
+    </UtilityPage>
   );
 }

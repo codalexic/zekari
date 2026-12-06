@@ -1,6 +1,7 @@
 import type { AuditEntry, BlockCode, Order } from "@zekari/shared";
 import { findBlockCode, formatLari, formatTime } from "@/lib/format";
 import { useLang } from "@/lib/lang";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 import { StatusChip } from "./StatusChip";
 
 const failedRules = {
@@ -34,7 +35,7 @@ export function PassRequest({
   const showPassedRules = entry.decision === "allow";
 
   return (
-    <article className={'rounded-xl border bg-surface px-4 py-3 ' + (selected ? "border-line-strong" : "border-line")}>
+    <article className={'workspace-enter rounded-xl border bg-surface px-4 py-4 transition-colors sm:px-5 ' + (selected ? "border-line-strong" : "border-line")}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <div className="min-w-0">
           <p className="text-xs font-medium text-secondary">
@@ -52,11 +53,11 @@ export function PassRequest({
         </p>
       )}
       {(showPassedRules || rule || entry.decision === "approval") && (
-        <ul className="my-3 flex flex-wrap gap-2 text-xs font-medium">
+        <ul className="my-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs font-medium sm:flex sm:flex-wrap sm:gap-x-4">
           {(showPassedRules ? ruleOrder : [rule ?? "budget"]).map((name) => (
             <li
               key={name}
-              className={'rounded-md border border-line px-2 py-1 ' + (showPassedRules ? "text-approved" : entry.decision === "approval" ? "text-warning" : "text-danger")}
+              className={'py-0.5 ' + (showPassedRules ? "text-approved" : entry.decision === "approval" ? "text-warning" : "text-danger")}
             >
               <span aria-hidden="true">{showPassedRules ? "✓" : entry.decision === "approval" ? "Ⅱ" : "×"} </span>
               {t.workspace.rules[name]}
@@ -66,16 +67,17 @@ export function PassRequest({
         </ul>
       )}
       {problem && <p className="my-2 text-sm text-secondary">{problem.detail}</p>}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
         <StatusChip decision={entry.decision} />
         <div className="flex flex-wrap gap-2">
           {rule && entry.decision === "block" && (
-            <button type="button" onClick={onEditMandate} className="rounded-md border border-line-strong px-2 py-1 text-xs font-medium hover:bg-recess">
+            <button type="button" onClick={onEditMandate} className="ui-button ui-outline !min-h-9 !text-xs">
               {t.workspace.editMandate}
             </button>
           )}
-          <button type="button" onClick={onInspect} className="rounded-md px-2 py-1 text-xs font-medium underline underline-offset-2 hover:bg-recess">
-            {t.workspace.inspector}
+          <button type="button" onClick={onInspect} className="ui-button ui-quiet !min-h-9 !text-xs">
+            {t.product.details}
+            <WorkspaceIcon name="arrow" size={15} />
           </button>
         </div>
       </div>

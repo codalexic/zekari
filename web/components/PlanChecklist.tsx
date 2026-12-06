@@ -1,6 +1,7 @@
 "use client";
 
 import { useLang } from "@/lib/lang";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 
 export type PlanStep = {
   label: string;
@@ -15,53 +16,23 @@ export function PlanChecklist({ steps, streaming }: { steps: PlanStep[]; streami
   const firstPendingIdx = steps.findIndex((s) => !s.done);
 
   return (
-    <div className="rounded-xl border border-ink/15 bg-paper/90 p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span
-            className={`h-2 w-2 rounded-full ${
-              streaming && firstPendingIdx !== -1 ? "animate-pulse bg-approved" : "bg-ink"
-            }`}
-          />
-          <h3 className="font-display text-xs font-semibold tracking-wider text-secondary">
-            {t.plan.title}
-          </h3>
-        </div>
-        <span className="font-display text-xs font-semibold tabular-nums text-muted">
-          {doneCount} / {steps.length}
-        </span>
-      </div>
-
-      <ol className="space-y-1.5">
-        {steps.map((step, idx) => {
-          const isCurrent = streaming && idx === firstPendingIdx;
-          return (
-            <li
-              key={`${idx}-${step.label}`}
-              className={`flex items-start gap-2 rounded-lg px-2 py-1 text-xs transition-colors ${
-                step.done
-                  ? "text-muted"
-                  : isCurrent
-                    ? "bg-recess/35 font-medium text-ink"
-                    : "text-secondary"
-              }`}
-            >
-              <span
-                className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${
-                  step.done
-                    ? "border-ink bg-ink text-inverse"
-                    : isCurrent
-                      ? "border-ink bg-recess text-ink"
-                      : "border-ink/25 bg-surface text-muted"
-                }`}
-              >
-                {step.done ? "✓" : idx + 1}
-              </span>
-              <span className={step.done ? "line-through decoration-ink/35" : ""}>{step.label}</span>
-            </li>
-          );
-        })}
+    <details className="ui-disclosure border-y border-line">
+      <summary>
+        <span>{t.plan.title} <span className="ml-1 text-xs tabular-nums text-secondary">{doneCount} / {steps.length}</span></span>
+        <WorkspaceIcon name="chevron" size={16} />
+      </summary>
+      <ol className="space-y-1 pb-3">
+        {steps.map((step, index) => (
+          <li
+            key={index + "-" + step.label}
+            aria-current={streaming && index === firstPendingIdx ? "step" : undefined}
+            className="flex items-start gap-2.5 rounded-md px-2 py-1.5 text-sm text-secondary aria-[current=step]:bg-recess aria-[current=step]:text-ink"
+          >
+            <span className="min-w-4 font-medium tabular-nums">{step.done ? "✓" : index + 1}</span>
+            <span>{step.label}</span>
+          </li>
+        ))}
       </ol>
-    </div>
+    </details>
   );
 }
