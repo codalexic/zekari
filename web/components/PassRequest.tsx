@@ -29,7 +29,7 @@ export function PassRequest({
   const state = entry.decision === "info" ? undefined : entry.decision;
 
   return (
-    <article className={"min-w-0 rounded-xl border bg-surface " + (selected ? "border-line-strong" : "border-line")}>
+    <article className={"min-w-0 overflow-hidden rounded-2xl border bg-surface " + (selected ? "border-line-strong" : "border-line")}>
       <div className="space-y-2 px-4 pb-3 pt-4 sm:px-5">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h3 className="min-w-0 break-words text-card-title font-semibold">{name}</h3>
@@ -43,7 +43,7 @@ export function PassRequest({
         {problem && <p className="text-sm leading-relaxed text-secondary">{problem}</p>}
       </div>
 
-      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-y border-line bg-recess/45 px-4 py-1.5 sm:px-5">
+      <div className="authorization-strip flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-y border-line px-4 py-1.5 sm:px-5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <StatusChip decision={entry.decision} />
           <time dateTime={entry.ts} className="text-xs tabular-nums text-secondary">{formatTime(entry.ts)}</time>

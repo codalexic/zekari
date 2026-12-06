@@ -190,6 +190,8 @@ export type Strings = {
     decisionError: string;
     requestedAt: string;
     viewOrder: string;
+    review: (count: number) => string;
+    orderMismatch: string;
     walletMismatch: string;
     declined: string;
     paymentRecorded: string;
@@ -630,6 +632,8 @@ export const STRINGS: Record<Lang, Strings> = {
       decisionError: "გადაწყვეტილების შედეგი ვერ დადასტურდა. გადახდამდე გადაამოწმე შეკვეთის სტატუსი.",
       requestedAt: "მოთხოვნის დრო",
       viewOrder: "შეკვეთის ნახვა",
+      review: (count) => "დასადასტურებელი შეკვეთები (" + count + ")",
+      orderMismatch: "შეკვეთის მონაცემები გადახდის მოთხოვნას არ ემთხვევა.",
       walletMismatch: "დაუკავშირე მანდატის მფლობელის Phantom საფულე.",
       declined: "შესყიდვა უარყოფილია.",
       paymentRecorded: "გადახდა დაფიქსირდა.",
@@ -1076,6 +1080,8 @@ export const STRINGS: Record<Lang, Strings> = {
       decisionError: "The decision could not be confirmed. Check the order status before paying again.",
       requestedAt: "Requested at",
       viewOrder: "View order",
+      review: (count) => count === 1 ? "Review approval" : "Review approvals (" + count + ")",
+      orderMismatch: "The order details differ from this payment request.",
       walletMismatch: "Connect the Phantom wallet that owns this mandate.",
       declined: "Purchase declined.",
       paymentRecorded: "Payment recorded.",
