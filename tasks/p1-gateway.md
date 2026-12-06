@@ -25,7 +25,7 @@ Don't edit: `web/`, `merchants/`, `program/`, or Khatia's gateway files (`rails/
 - [x] #6 **A4** tools: `get_mandate`; `checkout` stores the cart and refuses quarantined products; `pay` (all 8 steps in PLAN A4, Shield on/off); `wait_for_approval` (45 s long-poll, then `pending`); `track_order`. _(needs #3; stub ok: #29; blocks #7, #8, #9, #12, #15, #17, #18, #19, #28)_
   - The TBC branch of `pay` calls `charge()` from `gateway/src/rails/tbc.ts` (Khatia). If it isn't merged yet, put a one-line stub there and tell Khatia.
   - After funding, POST `MERCHANTS_URL/ucp/orders/:id/confirm` (5 s timeout, fire and forget).
-- [ ] #7 **A6** approvals: `GET /approvals`, `POST /approvals/:id/decision` (mock / DEMO_OWNER path). _(needs #3, #6; blocks #8, #11, #12, #18, #19)_
+- [x] #7 **A6** approvals: `GET /approvals`, `POST /approvals/:id/decision` (mock / DEMO_OWNER path). _(needs #3, #6; blocks #8, #11, #12, #18, #19)_
 - [ ] #8 **A10** `scripts/smoke.ts`: the whole demo through MCP + HTTP, no LLM. Add `"smoke": "tsx scripts/smoke.ts"` to the root `package.json`. _(needs #5, #6, #7, #29, #30, #31, #32; blocks #13)_
 
 ## Gate 2: real product
