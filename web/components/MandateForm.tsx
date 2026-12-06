@@ -3,13 +3,16 @@
 import { useState } from "react";
 import { CATEGORIES, SHOPS, type Category, type MandateParams, type Shop } from "@zekari/shared";
 import { CATEGORY_LABELS, nextFridayLocalInput, SHOP_META } from "@/lib/format";
+import { shortAddress } from "@/lib/phantom";
 
 export function MandateForm({
+  walletAddress,
   onSubmit,
   submitting,
   error,
 }: {
-  onSubmit: (params: MandateParams) => Promise<void>;
+  walletAddress: string | null;
+  onSubmit: (params: MandateParams, signWithPhantom: boolean) => Promise<void>;
   submitting: boolean;
   error: string | null;
 }) {
@@ -66,15 +69,18 @@ export function MandateForm({
       return;
     }
 
-    await onSubmit({
-      max_total: maxTotal,
-      max_per_tx: maxPerTx,
-      approval_threshold: threshold,
-      categories,
-      shops,
-      expires_at: expiresDate.toISOString(),
-      task: task.trim() || "სავაჭრო მანდატი",
-    });
+    await onSubmit(
+      {
+        max_total: maxTotal,
+        max_per_tx: maxPerTx,
+        approval_threshold: threshold,
+        categories,
+        shops,
+        expires_at: expiresDate.toISOString(),
+        task: task.trim() || "სავაჭრო მანდატი",
+      },
+      Boolean(walletAddress),
+    );
   }
 
   const displayError = localError || error;
@@ -210,7 +216,11 @@ export function MandateForm({
         disabled={submitting}
         className="w-full rounded-xl bg-ink px-4 py-2.5 font-display text-sm font-bold text-lime transition hover:bg-ink/90 disabled:opacity-50"
       >
-        {submitting ? "ხელმოწერა..." : "მანდატის ხელმოწერა"}
+        {submitting
+          ? "ხელმოწერა..."
+          : walletAddress
+            ? `Phantom-ით ხელმოწერა (${shortAddress(walletAddress)})`
+            : "მანდატის ხელმოწერა"}
       </button>
     </form>
   );

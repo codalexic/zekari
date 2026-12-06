@@ -11,6 +11,7 @@ import type {
   SafeProduct,
 } from "@zekari/shared";
 import {
+  buildApprovalTx,
   createMandate,
   decideApproval,
   GATEWAY_URL,
@@ -23,6 +24,7 @@ import {
   type DemoSettings,
 } from "@/lib/api";
 import { extractTxSig, formatLari, ORDER_STATUS_LABELS, SHOP_META } from "@/lib/format";
+import { signApprovalTransaction, signMandateIntent } from "@/lib/phantom";
 import { ApprovalModal } from "./ApprovalModal";
 import { Chat, type ChatTurn } from "./Chat";
 import { DemoPanel } from "./DemoPanel";
@@ -69,6 +71,8 @@ function isCartMandate(v: unknown): v is CartMandate {
 export function ZekariWorkspace() {
   // Mandate state
   const [mandate, setMandate] = useState<Mandate | null>(null);
+  const [mandateTx, setMandateTx] = useState<string | null>(null);
+  const [mandatePhantomSig, setMandatePhantomSig] = useState<string | null>(null);
   const [mandateLoading, setMandateLoading] = useState(true);
   const [mandateError, setMandateError] = useState<string | null>(null);
   const [mandateActionBusy, setMandateActionBusy] = useState(false);
@@ -100,6 +104,7 @@ export function ZekariWorkspace() {
   const [ordersById, setOrdersById] = useState<Record<string, Order>>({});
   const [pendingApprovals, setPendingApprovals] = useState<Approval[]>([]);
   const [approvalBusy, setApprovalBusy] = useState(false);
+  const [approvalStatusText, setApprovalStatusText] = useState<string | null>(null);
   const [approvalError, setApprovalError] = useState<string | null>(null);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -296,12 +301,20 @@ export function ZekariWorkspace() {
     };
   }, [streamNonce, refreshMandate, refreshApprovals, runVerifyAudit, updateOrder]);
 
-  async function handleCreateMandate(params: MandateParams) {
+  async function handleCreateMandate(params: MandateParams, signWithPhantom: boolean) {
     setMandateActionBusy(true);
     setMandateActionError(null);
     try {
-      const { mandate: created } = await createMandate(params);
+      let phantomSig: string | null = null;
+      if (signWithPhantom) {
+        const signed = await signMandateIntent(params);
+        phantomSig = signed.signature;
+        if (signed.owner) setWalletAddress(signed.owner);
+      }
+      const { mandate: created, tx } = await createMandate(params);
       setMandate(created);
+      setMandateTx(tx);
+      setMandatePhantomSig(phantomSig);
       setShowCreateForm(false);
     } catch (err) {
       setMandateActionError(err instanceof Error ? err.message : "მანდატის შექმნა ვერ მოხერხდა");
@@ -323,16 +336,26 @@ export function ZekariWorkspace() {
     }
   }
 
-  async function handleApprovalDecision(approvalId: string, approve: boolean) {
+  async function handleApprovalDecision(approvalId: string, approve: boolean, usePhantom: boolean) {
     setApprovalBusy(true);
     setApprovalError(null);
+    setApprovalStatusText(null);
     try {
-      await decideApproval(approvalId, approve);
+      let signedTx: string | undefined;
+      if (approve && usePhantom) {
+        setApprovalStatusText("1/3 ტრანზაქცია იქმნება gateway-ზე...");
+        const built = await buildApprovalTx(approvalId);
+        setApprovalStatusText("2/3 დაადასტურე ხელმოწერა Phantom-ში...");
+        signedTx = await signApprovalTransaction(built.tx);
+        setApprovalStatusText("3/3 იგზავნება Solana Devnet-ზე...");
+      }
+      await decideApproval(approvalId, approve, signedTx);
       await Promise.all([refreshApprovals(), refreshMandate()]);
     } catch (err) {
       setApprovalError(err instanceof Error ? err.message : "გადაწყვეტილების გაგზავნა ვერ მოხერხდა");
     } finally {
       setApprovalBusy(false);
+      setApprovalStatusText(null);
     }
   }
 
@@ -579,6 +602,8 @@ export function ZekariWorkspace() {
     setSelectedOrderId(null);
     setDrawerOpen(false);
     setMandate(null);
+    setMandateTx(null);
+    setMandatePhantomSig(null);
     setShowCreateForm(false);
     refreshMandate();
     runVerifyAudit();
@@ -629,6 +654,8 @@ export function ZekariWorkspace() {
             ) : mandate && !showCreateForm ? (
               <MandateCard
                 mandate={mandate}
+                mandateTx={mandateTx}
+                phantomSignature={mandatePhantomSig}
                 revoking={mandateActionBusy}
                 error={mandateActionError}
                 onRevoke={handleRevokeMandate}
@@ -636,6 +663,7 @@ export function ZekariWorkspace() {
               />
             ) : (
               <MandateForm
+                walletAddress={walletAddress}
                 onSubmit={handleCreateMandate}
                 submitting={mandateActionBusy}
                 error={mandateActionError}
@@ -714,7 +742,9 @@ export function ZekariWorkspace() {
       <ApprovalModal
         approval={activeApproval}
         order={activeApproval ? ordersById[activeApproval.order_id] : undefined}
+        walletAddress={walletAddress}
         submitting={approvalBusy}
+        statusText={approvalStatusText}
         error={approvalError}
         onDecide={handleApprovalDecision}
       />

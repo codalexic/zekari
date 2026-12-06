@@ -1,7 +1,14 @@
 "use client";
 
 import type { CartMandate, Order, SafeProduct } from "@zekari/shared";
-import { CATEGORY_LABELS, formatLari, ORDER_STATUS_LABELS, SHOP_META } from "@/lib/format";
+import {
+  CATEGORY_LABELS,
+  explorerTxUrl,
+  formatLari,
+  isRealSolanaTx,
+  ORDER_STATUS_LABELS,
+  SHOP_META,
+} from "@/lib/format";
 
 export function ProductCard({ product }: { product: SafeProduct }) {
   const shop = SHOP_META[product.shop];
@@ -113,10 +120,20 @@ export function PickCard({
         </p>
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2">
         <span className="font-display text-base font-bold tabular-nums text-ink">
           {formatLari(cart.total)}
         </span>
+        {order?.tx && isRealSolanaTx(order.tx) && (
+          <a
+            href={explorerTxUrl(order.tx)}
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-lg bg-ink px-2 py-1.5 font-mono text-[10px] font-semibold text-lime transition hover:opacity-85"
+          >
+            Explorer ↗
+          </a>
+        )}
         <button
           type="button"
           onClick={() => onOpenOrder(cart.order_id)}

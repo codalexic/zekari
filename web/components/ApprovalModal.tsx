@@ -2,23 +2,28 @@
 
 import { useEffect, useState } from "react";
 import type { Approval, Order } from "@zekari/shared";
-import { formatCountdown, formatLari, SHOP_META } from "@/lib/format";
 import { MOCK_CHAIN } from "@/lib/api";
+import { formatCountdown, formatLari, SHOP_META } from "@/lib/format";
+import { shortAddress } from "@/lib/phantom";
 
 const APPROVAL_TTL_MS = 5 * 60_000;
 
 export function ApprovalModal({
   approval,
   order,
+  walletAddress,
   submitting,
+  statusText,
   error,
   onDecide,
 }: {
   approval: Approval | null;
   order?: Order;
+  walletAddress: string | null;
   submitting: boolean;
+  statusText: string | null;
   error: string | null;
-  onDecide: (approvalId: string, approve: boolean) => Promise<void>;
+  onDecide: (approvalId: string, approve: boolean, usePhantom: boolean) => Promise<void>;
 }) {
   const [now, setNow] = useState(() => Date.now());
 
@@ -34,6 +39,7 @@ export function ApprovalModal({
   const shop = SHOP_META[approval.shop];
   const remainingMs = Date.parse(approval.created_at) + APPROVAL_TTL_MS - now;
   const timedOut = remainingMs <= 0;
+  const preferPhantom = !MOCK_CHAIN;
 
   return (
     <div
@@ -91,12 +97,23 @@ export function ApprovalModal({
               )}
               <div className="flex items-center justify-between">
                 <span className="text-ink/55">ხელმოწერის რეჟიმი</span>
-                <span className="rounded bg-paper px-1.5 py-0.5 font-mono text-[11px] text-ink/75">
-                  {MOCK_CHAIN ? "MOCK / DEMO_OWNER" : "Solana Devnet"}
+                <span className="rounded bg-paper px-1.5 py-0.5 font-mono text-[11px] text-ink/80">
+                  {preferPhantom
+                    ? walletAddress
+                      ? `Phantom (${shortAddress(walletAddress)})`
+                      : "Phantom (Devnet)"
+                    : "MOCK / DEMO_OWNER"}
                 </span>
               </div>
             </div>
           </div>
+
+          {statusText && (
+            <div className="flex items-center gap-2 rounded-xl border border-ink/15 bg-lime/35 px-3 py-2 text-xs font-medium text-ink">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-ink" />
+              <span>{statusText}</span>
+            </div>
+          )}
 
           {error && (
             <div className="rounded-xl border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">
@@ -108,7 +125,7 @@ export function ApprovalModal({
             <button
               type="button"
               disabled={submitting}
-              onClick={() => onDecide(approval.approval_id, false)}
+              onClick={() => onDecide(approval.approval_id, false, false)}
               className="rounded-xl border border-danger bg-white px-4 py-2.5 font-display text-sm font-bold text-danger transition hover:bg-danger hover:text-white disabled:opacity-50"
             >
               უარყოფა
@@ -116,12 +133,27 @@ export function ApprovalModal({
             <button
               type="button"
               disabled={submitting || timedOut}
-              onClick={() => onDecide(approval.approval_id, true)}
+              onClick={() => onDecide(approval.approval_id, true, preferPhantom)}
               className="rounded-xl bg-ink px-4 py-2.5 font-display text-sm font-bold text-lime transition hover:bg-ink/90 disabled:opacity-50"
             >
-              {submitting ? "ხელმოწერა..." : "დადასტურება"}
+              {submitting
+                ? "ხელმოწერა..."
+                : preferPhantom
+                  ? "Phantom-ით დადასტურება"
+                  : "დადასტურება"}
             </button>
           </div>
+
+          {preferPhantom && (
+            <button
+              type="button"
+              disabled={submitting || timedOut}
+              onClick={() => onDecide(approval.approval_id, true, false)}
+              className="w-full rounded-xl border border-ink/20 bg-white px-3 py-1.5 text-[11px] font-medium text-ink/70 transition hover:border-ink hover:text-ink disabled:opacity-40"
+            >
+              სერვერის გასაღებით დადასტურება (DEMO_OWNER fallback)
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -2,16 +2,27 @@
 
 import { useEffect, useState } from "react";
 import type { Mandate } from "@zekari/shared";
-import { CATEGORY_LABELS, formatCountdown, formatLari, SHOP_META } from "@/lib/format";
+import {
+  CATEGORY_LABELS,
+  explorerTxUrl,
+  formatCountdown,
+  formatLari,
+  isRealSolanaTx,
+  SHOP_META,
+} from "@/lib/format";
 
 export function MandateCard({
   mandate,
+  mandateTx,
+  phantomSignature,
   revoking,
   error,
   onRevoke,
   onNewMandate,
 }: {
   mandate: Mandate;
+  mandateTx?: string | null;
+  phantomSignature?: string | null;
   revoking: boolean;
   error: string | null;
   onRevoke: () => Promise<void>;
@@ -132,6 +143,28 @@ export function MandateCard({
         <span className="mt-1 block font-mono text-[10px] text-ink/45">
           intent: {mandate.intent_hash.slice(0, 16)}…
         </span>
+        {phantomSignature && (
+          <span className="mt-1 inline-block rounded bg-lime/60 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
+            Phantom ხელმოწერა ✓ ({phantomSignature.slice(0, 10)}…)
+          </span>
+        )}
+        {mandateTx && (
+          <span className="mt-1.5 flex items-center justify-between gap-2 border-t border-ink/10 pt-1.5 font-mono text-[10px]">
+            <span className="text-ink/50">ტრანზაქცია:</span>
+            {isRealSolanaTx(mandateTx) ? (
+              <a
+                href={explorerTxUrl(mandateTx)}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded bg-ink px-1.5 py-0.5 text-lime hover:opacity-85"
+              >
+                Solana Explorer ↗
+              </a>
+            ) : (
+              <span className="rounded bg-white px-1.5 py-0.5 text-ink/65">{mandateTx}</span>
+            )}
+          </span>
+        )}
       </p>
 
       {error && (

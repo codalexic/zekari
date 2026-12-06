@@ -93,6 +93,19 @@ export function getPendingApprovals(): Promise<Approval[]> {
   return gatewayFetch<Approval[]>("/approvals?status=pending");
 }
 
+export function buildApprovalTx(
+  approvalId: string,
+): Promise<{ approval_id: string; tx: string }> {
+  return gatewayFetch<{ approval_id: string; tx: string }>(
+    `/approvals/${encodeURIComponent(approvalId)}/build`,
+    {
+      method: "POST",
+      body: JSON.stringify({}),
+      signal: AbortSignal.timeout(20_000),
+    },
+  );
+}
+
 export function decideApproval(
   approvalId: string,
   approve: boolean,
@@ -103,6 +116,7 @@ export function decideApproval(
     {
       method: "POST",
       body: JSON.stringify(signed_tx ? { approve, signed_tx } : { approve }),
+      signal: AbortSignal.timeout(30_000),
     },
   );
 }
