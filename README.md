@@ -15,3 +15,4 @@ Built at the GAIA National AI Hackathon, December 2026. Sandbox only: Solana dev
 - Courier: with `COURIER_AUTO=true` an order ships 8 s after the shop confirms it and is delivered 8 s later; `POST /demo/courier/:id/:event` triggers it by hand.
 - TBC bank rail: no real sandbox. `charge()` approves after 600 ms unless the demo panel armed a decline, and the "bank" calls back `/webhooks/tbc` a moment later; `refund()` always approves.
 - `POST /demo/hijack` plays "suppose the agent fell for the injection": it pays the attacker wallet from the poisoned listing, so the Shield-off moment can be shown even though Claude usually refuses.
+- Chain outage: `settings.chainDown` makes the mock chain stop answering, so every chain call hits its timeout (`CHAIN_TIMEOUT_MS`, default 15 s) and the agent gets TIMEOUT.
