@@ -24,7 +24,7 @@ These need Alex's `Vault` + `state.ts` (A1/A2, first hour):
 - [x] #30 **A7** `routes/webhooks.ts`: `GET /escrow/:order_id`, `POST /webhooks/courier` (delivered → `confirmDelivery` → refund window timer → `release`), `POST /webhooks/merchant`, `POST /webhooks/tbc`. _(needs #3; blocks #8, #18, #19, #28, #32, #40)_
 - [x] #31 **A9** `routes/demo.ts`: shield on/off, decline-next, reset, hijack, "merchant didn't ship". _(needs #3; blocks #8, #18, #19)_
 - [x] #32 **D2 (manual part)** `routes/refunds.ts`: `POST /refunds { order_id, manual: true }` → refund. Vision comes in Gate 2. _(needs #3, #30; blocks #8, #19, #21, #39)_
-- [ ] #33 **D4** README: run instructions + every `// MOCK:` item. _(no deps)_
+- [x] #33 **D4** README: run instructions + every `// MOCK:` item. _(no deps)_
 
 ## Gate 2: real product (start the program as soon as Gate 1 tasks are merged)
 

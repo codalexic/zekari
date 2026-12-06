@@ -8,13 +8,49 @@ The agent never holds your money directly. Every action goes through Zekari Shie
 
 Built at the GAIA National AI Hackathon, December 2026. Sandbox only: Solana devnet, a mock lari token, and a mock TBC bank rail.
 
+## Run it
+
+You need Node 22.13+ and pnpm 10.23 (`npm i -g pnpm@10.23.0`).
+
+```
+pnpm i
+cp .env.example .env    # put your ANTHROPIC_API_KEY in it
+pnpm dev
+```
+
+That starts the web app on :3000, the gateway (Zekari Shield) on :4000 and the two shops on :4100. With the defaults (`MOCK_CHAIN=true`, `DEMO_OWNER=true`) everything runs offline; only the agent and the AI checks need the Anthropic API.
+
+- `pnpm typecheck` checks every package.
+- `npx tsx scripts/attacks.ts` runs the red-team attacks against the running gateway, with Zekari Shield off and on.
+
+## Demo controls
+
+All `POST`, on the gateway unless noted.
+
+| Route | Does |
+|---|---|
+| `/demo/shield { on }` | Zekari Shield on or off |
+| `/demo/decline-next` | The next TBC card payment is declined |
+| `/demo/chain { down }` | Simulates an RPC outage: chain calls time out |
+| `/demo/hijack { order_id? }` | Pays the attacker wallet as if the agent had been fooled |
+| `/demo/no-ship { order_id }` | The shop never ships: the courier is cancelled |
+| `/demo/reset` | Clears orders, approvals, the mock chain and the shops. The audit log is kept and gets a reset row |
+| `/refunds { order_id, manual: true }` | "Mark damaged": refunds a delivered order inside the window |
+| shops `/demo/courier/:id/shipped`, `/delivered` | Moves an order along without waiting for the courier |
+
 ## What's mocked
 
-- `gateway/src/chain/mock.ts`: with `MOCK_CHAIN=true` (default) an in-memory copy of the `zekari_vault` program replaces Solana. Same checks, same order, same error names; signatures look like `MOCK_<8 hex>` and have no explorer link.
-- Shop signing keys come from a fixed seed unless `TECHHUB_KEYPAIR` / `SAXLI_KEYPAIR` are set.
-- Courier: with `COURIER_AUTO=true` an order ships 8 s after the shop confirms it and is delivered 8 s later; `POST /demo/courier/:id/:event` triggers it by hand.
-- TBC bank rail: no real sandbox. `charge()` approves after 600 ms unless the demo panel armed a decline, and the "bank" calls back `/webhooks/tbc` a moment later; `refund()` always approves.
-- `POST /demo/hijack` plays "suppose the agent fell for the injection": it pays the attacker wallet from the poisoned listing, so the Shield-off moment can be shown even though Claude usually refuses.
-- Chain outage: `settings.chainDown` makes the mock chain stop answering, so every chain call hits its timeout (`CHAIN_TIMEOUT_MS`, default 15 s) and the agent gets TIMEOUT.
-- `POST /refunds { order_id, manual: true }` is the "mark damaged" button: it refunds without looking at a photo (the vision check comes later).
-- Red-team arena (`POST /redteam/run`): synthetic poisoned listings, carts signed with the demo shop key, and a separate in-memory vault, so it never touches the live mandate.
+Every item below has a `// MOCK:` comment in the code.
+
+- **Chain:** with `MOCK_CHAIN=true` (default), `gateway/src/chain/mock.ts`, an in-memory copy of the `zekari_vault` program, replaces Solana. It runs the same checks in the same order with the same error names. Signatures look like `MOCK_<8 hex>` and have no explorer link.
+- **Chain outage:** `/demo/chain { down: true }` makes the mock chain stop answering, so every chain call hits its timeout (`CHAIN_TIMEOUT_MS`, default 15 s) and the agent gets TIMEOUT.
+- **Lari:** the money is mGEL, a devnet test token with 2 decimals, not real lari.
+- **Owner signature:** with `DEMO_OWNER=true` the gateway signs mandates and approvals as the owner instead of Phantom.
+- **Refund window:** 120 s so it fits in a demo; a real shop would use days.
+- **Shop keys:** the shops sign carts with keys from a fixed seed unless `TECHHUB_KEYPAIR` / `SAXLI_KEYPAIR` are set; the gateway trusts the matching public keys unless `TECHHUB_PUBKEY` / `SAXLI_PUBKEY` are set.
+- **Attacker:** the poisoned Saxli listing (`sx-lap-09`) and the attacker wallet it asks for are demo fixtures.
+- **TBC bank rail:** there's no real sandbox. `charge()` approves after 600 ms unless a decline was armed, then the "bank" calls back `/webhooks/tbc`. `refund()` always approves.
+- **Courier:** with `COURIER_AUTO=true` an order ships 8 s after the shop confirms it and is delivered 8 s after that.
+- **Hijack:** Claude usually refuses the injection, so `/demo/hijack` plays "suppose the agent fell for it". That's how the Shield-off moment can be shown.
+- **Manual refund:** `/refunds { manual: true }` refunds without looking at a photo. The vision check comes later.
+- **Red-team arena:** `POST /redteam/run` uses synthetic poisoned listings, carts signed with the demo shop key, and a separate in-memory vault, so it never touches the live mandate.
