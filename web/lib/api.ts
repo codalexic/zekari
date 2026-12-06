@@ -1,0 +1,231 @@
+import {
+  PORTS,
+  type AgentEvent,
+  type Approval,
+  type EscrowState,
+  type Mandate,
+  type MandateParams,
+  type ToolResult,
+} from "@zekari/shared";
+
+export const GATEWAY_URL = (
+  process.env.NEXT_PUBLIC_GATEWAY_URL || `http://localhost:${PORTS.gateway}`
+).replace(/\/+$/, "");
+
+export const MOCK_CHAIN = process.env.NEXT_PUBLIC_MOCK_CHAIN !== "false";
+
+const REQ_TIMEOUT_MS = 15_000;
+
+export type AgentMessageParam = {
+  role: "user" | "assistant";
+  content: string | unknown[];
+};
+
+export type ClientAgentEvent =
+  | AgentEvent
+  | { type: "done"; messages?: AgentMessageParam[] };
+
+export type DemoSettings = {
+  shield: boolean;
+  declineNextTbc: boolean;
+};
+
+async function gatewayFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const signal = init?.signal
+    ? AbortSignal.any([init.signal, AbortSignal.timeout(REQ_TIMEOUT_MS)])
+    : AbortSignal.timeout(REQ_TIMEOUT_MS);
+
+  const res = await fetch(`${GATEWAY_URL}${path}`, {
+    ...init,
+    headers: {
+      "content-type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+    signal,
+  });
+
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try {
+      const data = (await res.json()) as { error?: unknown; blocked?: { code?: string; reason?: string } };
+      if (data?.blocked?.reason) {
+        msg = `${data.blocked.code ?? "BLOCKED"}: ${data.blocked.reason}`;
+      } else if (typeof data?.error === "string") {
+        msg = data.error;
+      }
+    } catch {
+      // keep status message
+    }
+    const err = new Error(msg) as Error & { status?: number };
+    err.status = res.status;
+    throw err;
+  }
+
+  return (await res.json()) as T;
+}
+
+export async function getCurrentMandate(): Promise<Mandate | null> {
+  try {
+    return await gatewayFetch<Mandate>("/mandates/current");
+  } catch (err) {
+    if ((err as { status?: number }).status === 404) return null;
+    throw err;
+  }
+}
+
+export function createMandate(params: MandateParams): Promise<{ mandate: Mandate; tx: string }> {
+  return gatewayFetch<{ mandate: Mandate; tx: string }>("/mandates", {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
+export function revokeMandate(): Promise<{ mandate: Mandate | null; tx: string }> {
+  return gatewayFetch<{ mandate: Mandate | null; tx: string }>("/mandates/revoke", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export function getPendingApprovals(): Promise<Approval[]> {
+  return gatewayFetch<Approval[]>("/approvals?status=pending");
+}
+
+export function decideApproval(
+  approvalId: string,
+  approve: boolean,
+  signed_tx?: string,
+): Promise<{ approval: Approval; result: ToolResult }> {
+  return gatewayFetch<{ approval: Approval; result: ToolResult }>(
+    `/approvals/${encodeURIComponent(approvalId)}/decision`,
+    {
+      method: "POST",
+      body: JSON.stringify(signed_tx ? { approve, signed_tx } : { approve }),
+    },
+  );
+}
+
+export function verifyAudit(): Promise<{ ok: boolean; broken: number | null }> {
+  return gatewayFetch<{ ok: boolean; broken: number | null }>("/audit/verify");
+}
+
+export function getEscrow(orderId: string): Promise<{ state: EscrowState; amount: number } | null> {
+  return gatewayFetch<{ state: EscrowState; amount: number }>(`/escrow/${encodeURIComponent(orderId)}`).catch(
+    (err) => {
+      if ((err as { status?: number }).status === 404) return null;
+      throw err;
+    },
+  );
+}
+
+export function requestManualRefund(orderId: string): Promise<{ order_id: string; status: string; tx?: string }> {
+  return gatewayFetch<{ order_id: string; status: string; tx?: string }>("/refunds", {
+    method: "POST",
+    body: JSON.stringify({ order_id: orderId, manual: true }),
+  });
+}
+
+export function triggerCourier(
+  orderId: string,
+  event: "shipped" | "delivered",
+): Promise<{ order_id: string; status: string }> {
+  return gatewayFetch<{ order_id: string; status: string }>("/webhooks/courier", {
+    method: "POST",
+    body: JSON.stringify({ order_id: orderId, event }),
+  });
+}
+
+export function demoSetShield(on: boolean): Promise<DemoSettings> {
+  return gatewayFetch<DemoSettings>("/demo/shield", {
+    method: "POST",
+    body: JSON.stringify({ on }),
+  });
+}
+
+export function demoDeclineNext(): Promise<DemoSettings> {
+  return gatewayFetch<DemoSettings>("/demo/decline-next", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export function demoHijack(orderId?: string): Promise<ToolResult> {
+  return gatewayFetch<ToolResult>("/demo/hijack", {
+    method: "POST",
+    body: JSON.stringify(orderId ? { order_id: orderId } : {}),
+  });
+}
+
+export function demoNoShip(orderId: string): Promise<{ order_id: string; courier: string }> {
+  return gatewayFetch<{ order_id: string; courier: string }>("/demo/no-ship", {
+    method: "POST",
+    body: JSON.stringify({ order_id: orderId }),
+  });
+}
+
+export function demoReset(): Promise<DemoSettings> {
+  return gatewayFetch<DemoSettings>("/demo/reset", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function streamAgent(
+  messages: AgentMessageParam[],
+  onEvent: (event: ClientAgentEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await fetch("/api/agent", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ messages }),
+    signal,
+  });
+
+  if (!res.ok) {
+    let errText = `აგენტის შეცდომა (HTTP ${res.status})`;
+    try {
+      const data = (await res.json()) as { error?: string };
+      if (data?.error) errText = data.error;
+    } catch {
+      // keep default
+    }
+    throw new Error(errText);
+  }
+
+  if (!res.body) {
+    throw new Error("აგენტის სტრიმი ცარიელია");
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const parts = buffer.split("\n\n");
+      buffer = parts.pop() ?? "";
+
+      for (const part of parts) {
+        const dataLines = part
+          .split("\n")
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => line.slice(5).trim());
+        if (dataLines.length === 0) continue;
+        const raw = dataLines.join("\n");
+        try {
+          const event = JSON.parse(raw) as ClientAgentEvent;
+          onEvent(event);
+        } catch {
+          // ignore malformed SSE chunk
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
