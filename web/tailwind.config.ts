@@ -1,5 +1,7 @@
 import type { Config } from "tailwindcss";
 
+const color = (token: string) => `rgb(var(--${token}) / <alpha-value>)`;
+
 const config: Config = {
   content: [
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
@@ -9,18 +11,41 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        paper: "#F5F5EF",
-        ink: "#0C0D0B",
-        lime: {
-          DEFAULT: "#E2FF4A",
-          strong: "#A6EE00",
-        },
-        danger: "#E5484D",
-        warning: "#F5A524",
+        paper: color("canvas"),
+        surface: color("surface"),
+        recess: color("recess"),
+        line: { DEFAULT: color("line"), strong: color("line-strong") },
+        ink: color("ink"),
+        secondary: color("secondary"),
+        muted: color("muted"),
+        inverse: color("inverse"),
+        blush: color("blush"),
+        "brand-ink": color("brand-ink"),
+        approved: { DEFAULT: color("approved"), tint: color("approved-tint") },
+        danger: { DEFAULT: color("danger"), tint: color("danger-tint") },
+        "on-danger": color("on-danger"),
+        warning: { DEFAULT: color("warning"), tint: color("warning-tint") },
       },
+      borderRadius: { panel: "20px" },
+      fontSize: {
+        display: ["2.75rem", "3.25rem"],
+        "page-title": ["2rem", "2.5rem"],
+        "panel-title": ["1.5rem", "2rem"],
+        "card-title": ["1.25rem", "1.75rem"],
+        amount: ["1.75rem", "2rem"],
+      },
+      fontWeight: { bold: "600" },
       fontFamily: {
-        display: ["var(--font-space-grotesk)", "system-ui", "sans-serif"],
-        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+        display: ["FiraGO", "system-ui", "sans-serif"],
+        sans: ["FiraGO", "system-ui", "sans-serif"],
+        mono: ["IBM Plex Mono", "monospace"],
+      },
+      transitionDuration: {
+        DEFAULT: "var(--duration-fast)",
+        state: "var(--duration-base)",
+      },
+      transitionTimingFunction: {
+        DEFAULT: "var(--ease-out)",
       },
     },
   },

@@ -64,10 +64,10 @@ export function DemoPanel({
   }
 
   return (
-    <aside className="fixed bottom-4 right-4 z-50 w-[min(92vw,390px)] rounded-2xl border-2 border-lime bg-ink p-4 text-paper shadow-2xl">
+    <aside className="fixed bottom-4 right-4 z-50 w-[min(92vw,390px)] rounded-2xl border-2 border-line-strong bg-ink p-4 text-paper shadow-2xl">
       <div className="flex items-center justify-between gap-2 border-b border-paper/15 pb-2.5">
         <div className="flex items-center gap-2">
-          <span className="rounded bg-lime px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">
+          <span className="rounded bg-recess px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink">
             D
           </span>
           <h3 className="font-display text-sm font-bold text-paper">{t.demo.title}</h3>
@@ -95,8 +95,8 @@ export function DemoPanel({
             }
             className={`rounded-xl border px-3 py-2 font-display font-bold transition ${
               settings.shield
-                ? "border-lime bg-lime text-ink"
-                : "border-danger bg-danger text-white"
+                ? "border-line-strong bg-recess text-ink"
+                : "border-danger bg-danger text-on-danger"
             }`}
           >
             Shield: {settings.shield ? "ON" : "OFF"}
@@ -114,7 +114,7 @@ export function DemoPanel({
             }
             className={`rounded-xl border px-3 py-2 font-display font-bold transition ${
               settings.declineNextTbc
-                ? "border-warning bg-warning text-ink"
+                ? "border-warning bg-warning-tint text-warning"
                 : "border-paper/25 bg-paper/10 text-paper hover:bg-paper/20"
             }`}
           >
@@ -147,7 +147,7 @@ export function DemoPanel({
               <select
                 value={activeOrderId}
                 onChange={(e) => setSelectedOrderId(e.target.value)}
-                className="rounded-md border border-paper/20 bg-ink px-2 py-0.5 font-mono text-[11px] text-lime focus:outline-none"
+                className="rounded-md border border-paper/20 bg-ink px-2 py-0.5 font-mono text-[11px] text-inverse focus:outline-none"
               >
                 {orders.map((o) => (
                   <option key={o.order_id} value={o.order_id}>
@@ -227,7 +227,7 @@ export function DemoPanel({
               return t.demo.resetDoneMsg;
             })
           }
-          className="w-full rounded-xl border border-paper/25 bg-paper/10 px-3 py-2 font-display font-bold text-paper transition hover:border-lime hover:text-lime disabled:opacity-50"
+          className="w-full rounded-xl border border-paper/25 bg-paper/10 px-3 py-2 font-display font-bold text-paper transition hover:border-line-strong hover:text-paper disabled:opacity-50"
         >
           {busy === "reset" ? t.demo.resetting : t.demo.resetBtn}
         </button>
@@ -235,7 +235,7 @@ export function DemoPanel({
         {feedback && (
           <div
             className={`rounded-lg px-2.5 py-2 text-[11px] leading-snug ${
-              feedback.kind === "ok" ? "bg-lime/20 text-lime" : "bg-danger/25 text-white"
+              feedback.kind === "ok" ? "bg-recess/20 text-inverse" : "bg-danger-tint text-danger"
             }`}
           >
             {feedback.text}

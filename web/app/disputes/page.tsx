@@ -57,21 +57,21 @@ function DisputeCard({ d, onDone }: { d: Dispute; onDone: (msg: string) => void 
 
   const o = d.order;
   return (
-    <div className="rounded-2xl border border-ink/15 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-ink/15 bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="font-mono text-xs text-ink/50">შეკვეთა {d.order_id}</div>
+          <div className="font-mono text-xs text-muted">შეკვეთა {d.order_id}</div>
           <div className="mt-1 font-display text-xl font-bold">
             {o ? `${SHOP_META[o.shop].name} · ${formatLari(o.total)}` : "შეკვეთა ვერ მოიძებნა"}
           </div>
           {o && (
-            <div className="mt-0.5 text-xs text-ink/55">
+            <div className="mt-0.5 text-xs text-muted">
               {SHOP_META[o.shop].railLabel} · {ORDER_STATUS_LABELS[o.status]} · {o.items.map((i) => `${i.sku} ×${i.qty}`).join(", ")}
             </div>
           )}
         </div>
         {d.frozen && (
-          <span className="rounded-md bg-ink px-2 py-0.5 text-xs font-semibold text-lime">❄ ესქროუ გაყინულია ბლოკჩეინზე</span>
+          <span className="rounded-md bg-ink px-2 py-0.5 text-xs font-semibold text-inverse">❄ ესქროუ გაყინულია ბლოკჩეინზე</span>
         )}
       </div>
 
@@ -84,32 +84,32 @@ function DisputeCard({ d, onDone }: { d: Dispute; onDone: (msg: string) => void 
             className="h-48 w-full rounded-xl border border-ink/10 object-cover"
           />
         ) : (
-          <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-ink/20 text-xs text-ink/40">
+          <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-ink/20 text-xs text-muted">
             ფოტო არ არის
           </div>
         )}
         <div className="space-y-3 text-sm">
           <div>
-            <div className="text-xs font-medium uppercase tracking-wide text-ink/50">რატომ სჭირდება ადამიანი</div>
+            <div className="text-xs font-medium text-muted">რატომ სჭირდება ადამიანი</div>
             <div className="mt-0.5">{REASONS[d.reason] ?? d.reason}</div>
           </div>
           <div>
-            <div className="text-xs font-medium uppercase tracking-wide text-ink/50">AI-ს დასკვნა</div>
+            <div className="text-xs font-medium text-muted">AI-ს დასკვნა</div>
             {d.verdict ? (
               <div className="mt-0.5">
                 <span className={d.verdict.damaged ? "font-semibold text-danger" : "font-semibold"}>
                   {d.verdict.damaged ? "დაზიანებულია" : "დაზიანება არ ჩანს"}
                 </span>{" "}
-                <span className="text-ink/55">({Math.round(d.verdict.confidence * 100)}% დარწმუნება)</span>
-                <div className="text-ink/65">{d.verdict.reason}</div>
+                <span className="text-muted">({Math.round(d.verdict.confidence * 100)}% დარწმუნება)</span>
+                <div className="text-secondary">{d.verdict.reason}</div>
               </div>
             ) : (
-              <div className="mt-0.5 text-ink/45">არ არის</div>
+              <div className="mt-0.5 text-muted">არ არის</div>
             )}
           </div>
           <details className="text-xs">
-            <summary className="cursor-pointer text-ink/55 hover:text-ink">აუდიტის ჩანაწერები ({d.audit.length})</summary>
-            <ul className="mt-2 space-y-1 font-mono text-[11px] text-ink/65">
+            <summary className="cursor-pointer text-muted hover:text-ink">აუდიტის ჩანაწერები ({d.audit.length})</summary>
+            <ul className="mt-2 space-y-1 font-mono text-[11px] text-secondary">
               {d.audit.map((r) => (
                 <li key={r.seq}>
                   #{r.seq} {formatTime(r.ts)} {r.decision} {r.action} {r.reason ?? ""}
@@ -124,14 +124,14 @@ function DisputeCard({ d, onDone }: { d: Dispute; onDone: (msg: string) => void 
         <button
           onClick={() => decide("refund")}
           disabled={busy !== null}
-          className="rounded-xl bg-danger px-4 py-2 text-sm font-semibold text-white transition hover:bg-danger/85 disabled:opacity-50"
+          className="rounded-xl bg-danger px-4 py-2 text-sm font-semibold text-on-danger transition hover:bg-danger/85 disabled:opacity-50"
         >
           {busy === "refund" ? "მიმდინარეობს…" : "თანხის დაბრუნება მყიდველზე"}
         </button>
         <button
           onClick={() => decide("release")}
           disabled={busy !== null}
-          className="rounded-xl border border-ink/20 bg-white px-4 py-2 text-sm font-semibold transition hover:bg-ink/5 disabled:opacity-50"
+          className="rounded-xl border border-ink/20 bg-surface px-4 py-2 text-sm font-semibold transition hover:bg-ink/5 disabled:opacity-50"
         >
           {busy === "release" ? "მიმდინარეობს…" : "თანხის გადაცემა მაღაზიაზე"}
         </button>
@@ -163,26 +163,26 @@ export default function DisputesPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
-      <Link href="/" className="text-sm text-ink/55 hover:text-ink">
+      <Link href="/" className="text-sm text-muted hover:text-ink">
         ← უკან აგენტთან
       </Link>
       <h1 className="mt-3 font-display text-3xl font-bold tracking-tight">დავების ცენტრი</h1>
-      <p className="mt-2 max-w-2xl text-sm text-ink/65">
+      <p className="mt-2 max-w-2xl text-sm text-secondary">
         დაბრუნების მოთხოვნები, რომლებზეც AI-მ ავტომატურად ვერ გადაწყვიტა. ნახე ფოტო, შეკვეთა და ჩანაწერები, მერე
         გადაწყვიტე: თანხა მყიდველს დაუბრუნდეს თუ მაღაზიამ მიიღოს.
       </p>
 
       {done.map((m) => (
-        <div key={m} className="mt-3 rounded-xl border border-lime-strong bg-lime/40 px-4 py-2 text-sm">
+        <div key={m} className="mt-3 rounded-xl border border-approved bg-recess/40 px-4 py-2 text-sm">
           ✓ {m}
         </div>
       ))}
       {error && <p className="mt-4 text-sm text-danger">{error}</p>}
 
       <div className="mt-6 space-y-4">
-        {disputes === null && !error && <div className="h-32 animate-pulse rounded-2xl border border-ink/10 bg-white" />}
+        {disputes === null && !error && <div className="h-32 animate-pulse rounded-2xl border border-ink/10 bg-surface" />}
         {disputes?.length === 0 && (
-          <div className="rounded-2xl border border-ink/15 bg-white p-8 text-center text-sm text-ink/55">
+          <div className="rounded-2xl border border-ink/15 bg-surface p-8 text-center text-sm text-muted">
             ღია დავა არ არის.
           </div>
         )}

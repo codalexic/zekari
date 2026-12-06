@@ -6,10 +6,11 @@ import { MOCK_CHAIN } from "@/lib/api";
 import { formatCountdown, formatLari, SHOP_META } from "@/lib/format";
 import { useLang } from "@/lib/lang";
 import { shortAddress } from "@/lib/phantom";
+import { StatusChip } from "./StatusChip";
 
 const APPROVAL_TTL_MS = 5 * 60_000;
 
-export function ApprovalModal({
+export function ApprovalRequest({
   approval,
   order,
   walletAddress,
@@ -44,60 +45,49 @@ export function ApprovalModal({
   const preferPhantom = !MOCK_CHAIN;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="approval-modal-title"
-    >
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border-2 border-ink bg-paper shadow-2xl">
-        <div className="flex items-center justify-between bg-warning px-5 py-3 text-ink">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink font-display text-xs font-bold text-warning">
-              !
-            </span>
-            <h2 id="approval-modal-title" className="font-display text-sm font-bold">
-              {t.approval.title}
-            </h2>
-          </div>
-          <span className="rounded-md bg-ink/15 px-2 py-0.5 font-mono text-xs font-bold tabular-nums">
+    <article className="overflow-hidden rounded-xl border border-warning bg-surface">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <div>
+          <p className="text-xs font-medium text-secondary">{t.workspace.passRequest}</p>
+          <h3 className="text-card-title font-semibold">{t.shops[approval.shop]}</h3>
+        </div>
+        <span className="text-base font-semibold tabular-nums">{formatLari(approval.total)}</span>
+      </header>
+      <div className="space-y-3 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <StatusChip decision="approval" />
+          <span className="text-sm font-medium tabular-nums text-warning">
             {timedOut ? "00:00" : formatCountdown(remainingMs)}
           </span>
         </div>
+        <div className="space-y-3">
 
-        <div className="space-y-4 p-5">
-          <p className="text-xs leading-relaxed text-ink/75">{t.approval.desc}</p>
+          <p className="text-xs leading-relaxed text-secondary">{t.approval.desc}</p>
 
-          <div className="rounded-xl border border-ink/15 bg-white p-4">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-medium text-ink/60">{t.approval.amount}</span>
-              <span className="font-display text-3xl font-bold tabular-nums text-ink">
-                {formatLari(approval.total)}
-              </span>
-            </div>
-
-            <div className="mt-3 space-y-1.5 border-t border-ink/10 pt-3 text-xs">
+          <details className="rounded-md bg-recess px-3 py-2">
+            <summary className="cursor-pointer text-sm font-medium">{t.workspace.inspector}</summary>
+            <div className="mt-2 space-y-1.5 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-ink/55">{t.approval.shop}</span>
+                <span className="text-muted">{t.approval.shop}</span>
                 <span className="font-semibold text-ink">
                   {t.shops[approval.shop]} · {shop.railLabel}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-ink/55">{t.approval.order}</span>
+                <span className="text-muted">{t.approval.order}</span>
                 <span className="font-mono text-ink">#{approval.order_id}</span>
               </div>
               {order?.items && order.items.length > 0 && (
                 <div className="flex items-center justify-between">
-                  <span className="text-ink/55">{t.approval.items}</span>
+                  <span className="text-muted">{t.approval.items}</span>
                   <span className="font-mono text-ink">
                     {order.items.map((i) => `${i.sku} ×${i.qty}`).join(", ")}
                   </span>
                 </div>
               )}
               <div className="flex items-center justify-between">
-                <span className="text-ink/55">{t.approval.mode}</span>
-                <span className="rounded bg-paper px-1.5 py-0.5 font-mono text-[11px] text-ink/80">
+                <span className="text-muted">{t.approval.mode}</span>
+                <span className="rounded bg-paper px-1.5 py-0.5 font-mono text-[11px] text-secondary">
                   {preferPhantom
                     ? walletAddress
                       ? `Phantom (${shortAddress(walletAddress)})`
@@ -106,10 +96,10 @@ export function ApprovalModal({
                 </span>
               </div>
             </div>
-          </div>
+          </details>
 
           {statusText && (
-            <div className="flex items-center gap-2 rounded-xl border border-ink/15 bg-lime/35 px-3 py-2 text-xs font-medium text-ink">
+            <div className="flex items-center gap-2 rounded-xl border border-ink/15 bg-recess/35 px-3 py-2 text-xs font-medium text-ink">
               <span className="h-2 w-2 animate-pulse rounded-full bg-ink" />
               <span>{statusText}</span>
             </div>
@@ -126,7 +116,7 @@ export function ApprovalModal({
               type="button"
               disabled={submitting}
               onClick={() => onDecide(approval.approval_id, false, false)}
-              className="rounded-xl border border-danger bg-white px-4 py-2.5 font-display text-sm font-bold text-danger transition hover:bg-danger hover:text-white disabled:opacity-50"
+              className="rounded-xl border border-danger bg-surface px-4 py-2.5 font-display text-sm font-bold text-danger transition hover:bg-danger hover:text-on-danger disabled:opacity-50"
             >
               {t.approval.reject}
             </button>
@@ -134,7 +124,7 @@ export function ApprovalModal({
               type="button"
               disabled={submitting || timedOut}
               onClick={() => onDecide(approval.approval_id, true, preferPhantom)}
-              className="rounded-xl bg-ink px-4 py-2.5 font-display text-sm font-bold text-lime transition hover:bg-ink/90 disabled:opacity-50"
+              className="rounded-xl bg-ink px-4 py-2.5 font-display text-sm font-bold text-inverse transition hover:bg-ink/90 disabled:opacity-50"
             >
               {submitting
                 ? t.approval.signing
@@ -149,13 +139,13 @@ export function ApprovalModal({
               type="button"
               disabled={submitting || timedOut}
               onClick={() => onDecide(approval.approval_id, true, false)}
-              className="w-full rounded-xl border border-ink/20 bg-white px-3 py-1.5 text-[11px] font-medium text-ink/70 transition hover:border-ink hover:text-ink disabled:opacity-40"
+              className="w-full rounded-xl border border-ink/20 bg-surface px-3 py-1.5 text-[11px] font-medium text-secondary transition hover:border-ink hover:text-ink disabled:opacity-40"
             >
               {t.approval.fallbackDemoOwner}
             </button>
           )}
         </div>
       </div>
-    </div>
+    </article>
   );
 }

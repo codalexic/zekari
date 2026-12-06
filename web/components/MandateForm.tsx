@@ -1,30 +1,38 @@
 "use client";
 
 import { useState } from "react";
-import { CATEGORIES, SHOPS, type Category, type MandateParams, type Shop } from "@zekari/shared";
+import { CATEGORIES, SHOPS, type Category, type Mandate, type MandateParams, type Shop } from "@zekari/shared";
 import { nextFridayLocalInput, SHOP_META } from "@/lib/format";
 import { useLang } from "@/lib/lang";
 import { shortAddress } from "@/lib/phantom";
 
 export function MandateForm({
   walletAddress,
+  initialMandate,
+  onCancel,
   onSubmit,
   submitting,
   error,
 }: {
   walletAddress: string | null;
+  initialMandate?: Mandate;
+  onCancel?: () => void;
   onSubmit: (params: MandateParams, signWithPhantom: boolean) => Promise<void>;
   submitting: boolean;
   error: string | null;
 }) {
   const { t } = useLang();
-  const [maxTotalGel, setMaxTotalGel] = useState("2000");
-  const [maxPerTxGel, setMaxPerTxGel] = useState("2000");
-  const [thresholdGel, setThresholdGel] = useState("1500");
-  const [categories, setCategories] = useState<Category[]>(["electronics"]);
-  const [shops, setShops] = useState<Shop[]>(["techhub", "saxli"]);
-  const [expiresLocal, setExpiresLocal] = useState<string>(() => nextFridayLocalInput());
-  const [task, setTask] = useState(t.mandateForm.defaultIntent);
+  const [maxTotalGel, setMaxTotalGel] = useState(String((initialMandate?.max_total ?? 200000) / 100));
+  const [maxPerTxGel, setMaxPerTxGel] = useState(String((initialMandate?.max_per_tx ?? 200000) / 100));
+  const [thresholdGel, setThresholdGel] = useState(String((initialMandate?.approval_threshold ?? 150000) / 100));
+  const [categories, setCategories] = useState<Category[]>(initialMandate?.categories ?? ["electronics"]);
+  const [shops, setShops] = useState<Shop[]>(initialMandate?.shops ?? ["techhub", "saxli"]);
+  const [expiresLocal, setExpiresLocal] = useState(() => {
+    const expires = initialMandate ? new Date(initialMandate.expires_at) : null;
+    if (!expires || expires.getTime() <= Date.now()) return nextFridayLocalInput();
+    return new Date(expires.getTime() - expires.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  });
+  const [task, setTask] = useState(initialMandate?.task ?? t.mandateForm.defaultIntent);
   const [localError, setLocalError] = useState<string | null>(null);
 
   function toggleCategory(cat: Category) {
@@ -88,51 +96,51 @@ export function MandateForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-3.5">
       <div>
-        <h3 className="font-display text-base font-bold text-ink">{t.mandateForm.title}</h3>
-        <p className="mt-0.5 text-xs text-ink/60">{t.mandateForm.subtitle}</p>
+        <h3 className="font-display text-panel-title font-medium text-ink">{initialMandate ? t.workspace.editMandate : t.mandateForm.title}</h3>
+        <p className="mt-0.5 text-xs text-muted">{initialMandate ? t.workspace.editHint : t.mandateForm.subtitle}</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2.5">
         <label className="block">
-          <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.budgetLabel}</span>
+          <span className="text-[11px] font-semibold text-secondary">{t.mandateForm.budgetLabel}</span>
           <input
             type="number"
-            min={1}
-            step="1"
+            min={0.01}
+            step="0.01"
             value={maxTotalGel}
             onChange={(e) => setMaxTotalGel(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-ink/20 bg-paper px-3 py-2 font-display text-sm font-bold text-ink focus:border-ink focus:bg-white focus:outline-none"
+            className="mt-1 w-full rounded-md border border-line-strong bg-recess px-3 py-2 font-display text-sm font-medium tabular-nums text-ink focus:border-ink focus:bg-surface"
           />
         </label>
 
         <label className="block">
-          <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.perTxLabel}</span>
+          <span className="text-[11px] font-semibold text-secondary">{t.mandateForm.perTxLabel}</span>
           <input
             type="number"
-            min={1}
-            step="1"
+            min={0.01}
+            step="0.01"
             value={maxPerTxGel}
             onChange={(e) => setMaxPerTxGel(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-ink/20 bg-paper px-3 py-2 font-display text-sm font-bold text-ink focus:border-ink focus:bg-white focus:outline-none"
+            className="mt-1 w-full rounded-md border border-line-strong bg-recess px-3 py-2 font-display text-sm font-medium tabular-nums text-ink focus:border-ink focus:bg-surface"
           />
         </label>
       </div>
 
       <label className="block">
-        <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.thresholdLabel}</span>
+        <span className="text-[11px] font-semibold text-secondary">{t.mandateForm.thresholdLabel}</span>
         <input
           type="number"
           min={0}
-          step="1"
+          step="0.01"
           value={thresholdGel}
           onChange={(e) => setThresholdGel(e.target.value)}
-          className="mt-1 w-full rounded-xl border border-ink/20 bg-paper px-3 py-2 font-display text-sm font-bold text-ink focus:border-ink focus:bg-white focus:outline-none"
+          className="mt-1 w-full rounded-md border border-line-strong bg-recess px-3 py-2 font-display text-sm font-medium tabular-nums text-ink focus:border-ink focus:bg-surface"
         />
-        <span className="mt-1 block text-[10px] text-ink/50">{t.mandateForm.thresholdHint}</span>
+        <span className="mt-1 block text-[10px] text-muted">{t.mandateForm.thresholdHint}</span>
       </label>
 
       <div>
-        <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.categoriesLabel}</span>
+        <span className="text-[11px] font-semibold text-secondary">{t.mandateForm.categoriesLabel}</span>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {CATEGORIES.map((cat) => {
             const active = categories.includes(cat);
@@ -140,11 +148,12 @@ export function MandateForm({
               <button
                 key={cat}
                 type="button"
+                aria-pressed={active}
                 onClick={() => toggleCategory(cat)}
                 className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                   active
-                    ? "border-ink bg-ink text-lime"
-                    : "border-ink/15 bg-paper text-ink/70 hover:border-ink/40"
+                    ? "border-ink bg-ink text-inverse"
+                    : "border-ink/15 bg-paper text-secondary hover:border-ink/40"
                 }`}
               >
                 {t.categories[cat]}
@@ -155,7 +164,7 @@ export function MandateForm({
       </div>
 
       <div>
-        <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.shopsLabel}</span>
+        <span className="text-[11px] font-semibold text-secondary">{t.mandateForm.shopsLabel}</span>
         <div className="mt-1.5 grid grid-cols-1 gap-1.5">
           {SHOPS.map((shop) => {
             const active = shops.includes(shop);
@@ -164,15 +173,16 @@ export function MandateForm({
               <button
                 key={shop}
                 type="button"
+                aria-pressed={active}
                 onClick={() => toggleShop(shop)}
                 className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition ${
                   active
-                    ? "border-ink bg-lime/45 text-ink"
-                    : "border-ink/15 bg-paper text-ink/60 hover:border-ink/40"
+                    ? "border-ink bg-recess/45 text-ink"
+                    : "border-ink/15 bg-paper text-muted hover:border-ink/40"
                 }`}
               >
                 <span className="font-semibold">{t.shops[shop]}</span>
-                <span className="font-mono text-[10px] text-ink/65">{meta.railLabel}</span>
+                <span className="font-mono text-[10px] text-secondary">{meta.railLabel}</span>
               </button>
             );
           })}
@@ -180,22 +190,22 @@ export function MandateForm({
       </div>
 
       <label className="block">
-        <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.expiryLabel}</span>
+        <span className="text-[11px] font-semibold text-secondary">{t.mandateForm.expiryLabel}</span>
         <input
           type="datetime-local"
           value={expiresLocal}
           onChange={(e) => setExpiresLocal(e.target.value)}
-          className="mt-1 w-full rounded-xl border border-ink/20 bg-paper px-3 py-2 text-xs text-ink focus:border-ink focus:bg-white focus:outline-none"
+          className="mt-1 w-full rounded-md border border-line-strong bg-recess px-3 py-2 text-xs text-ink focus:border-ink focus:bg-surface"
         />
       </label>
 
       <label className="block">
-        <span className="text-[11px] font-semibold text-ink/70">{t.mandateForm.intentLabel}</span>
+        <span className="text-[11px] font-semibold text-secondary">{t.mandateForm.intentLabel}</span>
         <textarea
           rows={2}
           value={task}
           onChange={(e) => setTask(e.target.value)}
-          className="mt-1 w-full resize-none rounded-xl border border-ink/20 bg-paper px-3 py-2 text-xs text-ink focus:border-ink focus:bg-white focus:outline-none"
+          className="mt-1 w-full resize-none rounded-md border border-line-strong bg-recess px-3 py-2 text-xs text-ink focus:border-ink focus:bg-surface"
         />
       </label>
 
@@ -208,7 +218,7 @@ export function MandateForm({
       <button
         type="submit"
         disabled={submitting}
-        className="w-full rounded-xl bg-ink px-4 py-2.5 font-display text-sm font-bold text-lime transition hover:bg-ink/90 disabled:opacity-50"
+        className="w-full rounded-md bg-ink px-4 py-2.5 font-display text-sm font-bold text-inverse transition hover:bg-ink/90 disabled:opacity-50"
       >
         {submitting
           ? t.mandateForm.signing
@@ -216,6 +226,11 @@ export function MandateForm({
             ? t.mandateForm.signPhantomButton(shortAddress(walletAddress))
             : t.mandateForm.signButton}
       </button>
+      {onCancel && (
+        <button type="button" onClick={onCancel} className="w-full rounded-md border border-line-strong px-3 py-2 text-sm font-medium hover:bg-recess">
+          {t.workspace.cancelEdit}
+        </button>
+      )}
     </form>
   );
 }

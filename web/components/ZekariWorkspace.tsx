@@ -26,14 +26,14 @@ import {
 import { extractTxSig, formatLari } from "@/lib/format";
 import { useLang } from "@/lib/lang";
 import { signApprovalTransaction, signMandateIntent } from "@/lib/phantom";
-import { ApprovalModal } from "./ApprovalModal";
+import { ApprovalRequest } from "./ApprovalRequest";
 import { Chat, type ChatTurn } from "./Chat";
 import { DemoPanel } from "./DemoPanel";
 import { MandateCard } from "./MandateCard";
 import { MandateForm } from "./MandateForm";
 import { OrderDrawer } from "./OrderDrawer";
 import type { PlanStep } from "./PlanChecklist";
-import { ShieldFeed } from "./ShieldFeed";
+import { Inspector } from "./Inspector";
 import { TopBar } from "./TopBar";
 
 function isProductArray(v: unknown): v is SafeProduct[] {
@@ -71,6 +71,9 @@ function isCartMandate(v: unknown): v is CartMandate {
 
 export function ZekariWorkspace() {
   const { t } = useLang();
+  const [mobilePanel, setMobilePanel] = useState<"mandate" | "gate" | "receipts">("gate");
+  const [paused, setPaused] = useState(false);
+  const [selectedAuditSeq, setSelectedAuditSeq] = useState<number | null>(null);
   // Mandate state
   const [mandate, setMandate] = useState<Mandate | null>(null);
   const [mandateTx, setMandateTx] = useState<string | null>(null);
@@ -123,7 +126,6 @@ export function ZekariWorkspace() {
       const m = await getCurrentMandate();
       setMandate(m);
       setMandateError(null);
-      if (m) setShowCreateForm(false);
     } catch (err) {
       setMandateError(err instanceof Error ? err.message : "მანდატის ჩატვირთვა ვერ მოხერხდა");
     } finally {
@@ -362,17 +364,19 @@ export function ZekariWorkspace() {
   }
 
   async function handleSendMessage(text: string) {
+    if (paused || abortRef.current) return;
     setChatError(null);
     setLastUserPrompt(text);
-    const userTurnId = `u-${Date.now()}`;
-    const assistantTurnId = `a-${Date.now() + 1}`;
+    const at = Date.now();
+    const userTurnId = `u-${at}`;
+    const assistantTurnId = `a-${at + 1}`;
     activeTurnIdRef.current = assistantTurnId;
     const nextHistory: AgentMessageParam[] = [...history, { role: "user", content: text }];
 
     setTurns((prev) => [
       ...prev,
-      { id: userTurnId, role: "user", text },
-      { id: assistantTurnId, role: "assistant", text: "", toolCalls: [], products: [], picks: [] },
+      { id: userTurnId, role: "user", at, text },
+      { id: assistantTurnId, role: "assistant", at: at + 1, text: "", toolCalls: [], products: [], picks: [] },
     ]);
 
     const controller = new AbortController();
@@ -548,14 +552,16 @@ export function ZekariWorkspace() {
         );
       }
     } finally {
-      abortRef.current = null;
-      activeTurnIdRef.current = null;
-      setStreaming(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        activeTurnIdRef.current = null;
+        setStreaming(false);
+      }
     }
   }
 
   function handleRetryLast() {
-    if (!lastUserPrompt || streaming) return;
+    if (!lastUserPrompt || streaming || paused) return;
     // Remove the failed trailing user+assistant pair before retrying cleanly
     setTurns((prev) => {
       if (prev.length >= 2 && prev[prev.length - 1].role === "assistant" && prev[prev.length - 2].role === "user") {
@@ -570,6 +576,7 @@ export function ZekariWorkspace() {
     const activeId = activeTurnIdRef.current;
     abortRef.current?.abort();
     abortRef.current = null;
+    activeTurnIdRef.current = null;
     if (activeId) {
       setTurns((prev) =>
         prev.map((t) =>
@@ -594,7 +601,8 @@ export function ZekariWorkspace() {
   }
 
   function handleDemoResetDone() {
-    abortRef.current?.abort();
+    handleStop();
+    setSelectedAuditSeq(null);
     setTurns([]);
     setHistory([]);
     setPlan([]);
@@ -613,12 +621,41 @@ export function ZekariWorkspace() {
 
   const ordersList = Object.values(ordersById);
   const activeApproval = pendingApprovals[0] ?? null;
-  const activeRail = ordersList.length > 0 ? ordersList[ordersList.length - 1].rail : null;
+  const activeRail = ordersList.at(-1)?.rail ?? null;
+  const payments = auditEntries.filter((entry) =>
+    (entry.action === "pay" && entry.decision !== "info") ||
+    (Boolean(entry.order_id) && (entry.action === "approval_expired" ||
+      (entry.action === "approval_decision" && entry.decision === "block"))),
+  );
+  const activeRequestSeq = activeApproval
+    ? [...payments].reverse().find((entry) => entry.decision === "approval" && entry.order_id === activeApproval.order_id)?.seq
+    : undefined;
+  const paymentEntries = payments.filter((entry) => entry.seq !== activeRequestSeq).slice(-40);
+  const inspected = auditEntries.find((entry) => entry.seq === selectedAuditSeq) ?? paymentEntries.at(-1);
+
+  function inspectDecision(seq: number) {
+    setSelectedAuditSeq(seq);
+    setMobilePanel("receipts");
+  }
+
+  function editMandate() {
+    setShowCreateForm(true);
+    setMobilePanel("mandate");
+    document.getElementById("workspace-mandate")?.scrollTo({ top: 0 });
+  }
+
+  function togglePause() {
+    if (!paused && streaming) handleStop();
+    setPaused(!paused);
+  }
 
   return (
-    <div className="flex min-h-screen flex-col bg-paper text-ink lg:h-screen lg:overflow-hidden">
+    <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-paper text-ink">
       <TopBar
         activeRail={activeRail}
+        remaining={mandate?.remaining}
+        paused={paused}
+        onTogglePause={togglePause}
         ordersCount={ordersList.length}
         demoOpen={demoOpen}
         walletAddress={walletAddress}
@@ -627,10 +664,9 @@ export function ZekariWorkspace() {
         onToggleDemo={() => setDemoOpen((v) => !v)}
       />
 
-      <main className="mx-auto grid w-full max-w-[1640px] min-h-0 flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-12 lg:grid-rows-1 lg:overflow-hidden sm:p-5">
-        {/* Left column: Mandate + quick Orders list */}
-        <div className="flex flex-col gap-4 lg:col-span-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
-          <section className="rounded-2xl border border-ink/15 bg-white p-4 shadow-sm">
+      <main className="mx-auto grid min-h-0 w-full max-w-[1640px] flex-1 gap-3 p-3 sm:p-4 lg:grid-cols-[minmax(245px,1fr)_minmax(0,1.85fr)_minmax(260px,1.1fr)]">
+        <div id="workspace-mandate" className={(mobilePanel === "mandate" ? "block" : "hidden") + " min-h-0 overflow-y-auto lg:block"}>
+          <section className="rounded-panel border border-line bg-surface p-4">
             {mandateLoading ? (
               <div className="space-y-3">
                 <div className="h-5 w-32 animate-pulse rounded bg-paper" />
@@ -648,7 +684,7 @@ export function ZekariWorkspace() {
                     setMandateLoading(true);
                     refreshMandate();
                   }}
-                  className="w-full rounded-xl border border-ink bg-white px-3 py-2 text-xs font-bold text-ink hover:bg-lime/40"
+                  className="w-full rounded-xl border border-ink bg-surface px-3 py-2 text-xs font-bold text-ink hover:bg-recess/40"
                 >
                   {t.leftPanel.retry}
                 </button>
@@ -661,27 +697,75 @@ export function ZekariWorkspace() {
                 revoking={mandateActionBusy}
                 error={mandateActionError}
                 onRevoke={handleRevokeMandate}
-                onNewMandate={() => setShowCreateForm(true)}
+                onNewMandate={editMandate}
               />
             ) : (
               <MandateForm
                 walletAddress={walletAddress}
+                initialMandate={mandate ?? undefined}
+                onCancel={mandate ? () => setShowCreateForm(false) : undefined}
                 onSubmit={handleCreateMandate}
                 submitting={mandateActionBusy}
                 error={mandateActionError}
               />
             )}
           </section>
+        </div>
 
-          <section className="rounded-2xl border border-ink/15 bg-white p-3.5 shadow-sm">
+        <div id="workspace-gate" className={(mobilePanel === "gate" ? "block" : "hidden") + " min-h-0 lg:block"}>
+          <Chat
+            turns={turns}
+            plan={plan}
+            streaming={streaming}
+            error={chatError}
+            mandate={mandate}
+            ordersById={ordersById}
+            onSend={handleSendMessage}
+            onRetryLast={handleRetryLast}
+            onStop={handleStop}
+            onOpenOrder={handleOpenOrder}
+            paymentEntries={paymentEntries}
+            selectedEntry={inspected?.seq ?? null}
+            onInspect={inspectDecision}
+            onEditMandate={editMandate}
+            paused={paused}
+            pendingRequest={activeApproval ? (
+              <ApprovalRequest
+                key={activeApproval.approval_id}
+                approval={activeApproval}
+                order={ordersById[activeApproval.order_id]}
+                walletAddress={walletAddress}
+                submitting={approvalBusy}
+                statusText={approvalStatusText}
+                error={approvalError}
+                onDecide={handleApprovalDecision}
+              />
+            ) : null}
+          />
+        </div>
+
+        <div id="workspace-receipts" className={(mobilePanel === "receipts" ? "flex" : "hidden") + " min-h-0 flex-col gap-3 overflow-y-auto lg:flex"}>
+          <Inspector
+            entries={auditEntries}
+            selected={inspected}
+            orders={ordersById}
+            connectionState={streamState}
+            chainStatus={chainStatus}
+            shieldOn={demoSettings.shield}
+            onReconnect={() => setStreamNonce((n) => n + 1)}
+            onVerify={runVerifyAudit}
+            onSelect={inspectDecision}
+            onOpenOrder={handleOpenOrder}
+          />
+          <section className="rounded-panel border border-line bg-surface p-4">
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="font-display text-xs font-bold uppercase tracking-wide text-ink/70">
-                {t.leftPanel.recentOrders}
+              <h3 className="font-display text-card-title font-semibold">
+                {t.workspace.receipts}
               </h3>
-              <span className="font-mono text-[10px] text-ink/45">{ordersList.length}</span>
+              <span className="text-xs tabular-nums text-secondary">{ordersList.length}</span>
             </div>
             {ordersList.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-ink/15 bg-paper/60 px-3 py-2.5 text-[11px] leading-relaxed text-ink/55">
+              <p className="rounded-xl border border-dashed border-ink/15 bg-paper/60 px-3 py-2.5 text-[11px] leading-relaxed text-muted">
                 {t.leftPanel.ordersEmpty}
               </p>
             ) : (
@@ -691,13 +775,13 @@ export function ZekariWorkspace() {
                     key={order.order_id}
                     type="button"
                     onClick={() => handleOpenOrder(order.order_id)}
-                    className="flex w-full items-center justify-between rounded-xl border border-ink/12 bg-paper/75 px-3 py-2 text-left text-xs transition hover:border-ink hover:bg-lime/30"
+                    className="flex w-full items-center justify-between rounded-md border border-line bg-paper px-3 py-2 text-left text-xs transition hover:border-ink hover:bg-recess/30"
                   >
                     <div>
                       <span className="font-semibold text-ink">
                         {t.shops[order.shop]} #{order.order_id}
                       </span>
-                      <span className="block text-[10px] text-ink/55">
+                      <span className="block text-[10px] text-muted">
                         {t.orderStatus[order.status]}
                       </span>
                     </div>
@@ -710,46 +794,23 @@ export function ZekariWorkspace() {
             )}
           </section>
         </div>
-
-        {/* Middle column: Chat + Plan + ProductCards */}
-        <div className="lg:col-span-5 lg:h-full lg:min-h-0 lg:overflow-hidden">
-          <Chat
-            turns={turns}
-            plan={plan}
-            streaming={streaming}
-            error={chatError}
-            mandate={mandate}
-            ordersById={ordersById}
-            onSend={handleSendMessage}
-            onRetryLast={handleRetryLast}
-            onStop={handleStop}
-            onOpenOrder={handleOpenOrder}
-          />
-        </div>
-
-        {/* Right column: ShieldFeed */}
-        <div className="lg:col-span-4 lg:h-full lg:min-h-0 lg:overflow-hidden">
-          <ShieldFeed
-            entries={auditEntries}
-            connectionState={streamState}
-            chainStatus={chainStatus}
-            shieldOn={demoSettings.shield}
-            onReconnect={() => setStreamNonce((n) => n + 1)}
-            onVerify={runVerifyAudit}
-            onOpenOrder={handleOpenOrder}
-          />
-        </div>
       </main>
 
-      <ApprovalModal
-        approval={activeApproval}
-        order={activeApproval ? ordersById[activeApproval.order_id] : undefined}
-        walletAddress={walletAddress}
-        submitting={approvalBusy}
-        statusText={approvalStatusText}
-        error={approvalError}
-        onDecide={handleApprovalDecision}
-      />
+      <nav aria-label="Zekari" className="grid shrink-0 grid-cols-3 gap-1 border-t border-line bg-surface p-2 lg:hidden">
+        {(["mandate", "gate", "receipts"] as const).map((panel) => (
+          <button
+            key={panel}
+            type="button"
+            aria-pressed={mobilePanel === panel}
+            aria-controls={"workspace-" + panel}
+            onClick={() => setMobilePanel(panel)}
+            className="min-h-10 rounded-md px-2 text-sm font-medium text-secondary hover:bg-recess aria-pressed:bg-ink aria-pressed:text-inverse"
+          >
+            {t.workspace[panel]}
+            {panel === "gate" && activeApproval && <span className="ml-1 inline-block text-xs">(1)</span>}
+          </button>
+        ))}
+      </nav>
 
       <OrderDrawer
         open={drawerOpen}

@@ -1,0 +1,84 @@
+import type { AuditEntry, BlockCode, Order } from "@zekari/shared";
+import { findBlockCode, formatLari, formatTime } from "@/lib/format";
+import { useLang } from "@/lib/lang";
+import { StatusChip } from "./StatusChip";
+
+const failedRules = {
+  OVER_LIMIT: "budget",
+  CATEGORY_NOT_ALLOWED: "category",
+  MERCHANT_NOT_ALLOWED: "shop",
+  MANDATE_EXPIRED: "time",
+} as const satisfies Partial<Record<BlockCode, string>>;
+
+type Rule = (typeof failedRules)[keyof typeof failedRules];
+const ruleByBlockCode: Partial<Record<BlockCode, Rule>> = failedRules;
+const ruleOrder: Rule[] = ["budget", "category", "shop", "time"];
+
+export function PassRequest({
+  entry,
+  order,
+  selected,
+  onInspect,
+  onEditMandate,
+}: {
+  entry: AuditEntry;
+  order?: Order;
+  selected: boolean;
+  onInspect: () => void;
+  onEditMandate: () => void;
+}) {
+  const { t } = useLang();
+  const code = findBlockCode(entry.reason);
+  const problem = code ? t.blocks[code] : null;
+  const rule = code ? ruleByBlockCode[code] : undefined;
+  const showPassedRules = entry.decision === "allow";
+
+  return (
+    <article className={'rounded-xl border bg-surface px-4 py-3 ' + (selected ? "border-line-strong" : "border-line")}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-secondary">
+            {t.workspace.passRequest} · <time dateTime={entry.ts}>{formatTime(entry.ts)}</time>
+          </p>
+          <h3 className="mt-1 text-card-title font-semibold">
+            {order ? t.shops[order.shop] : entry.order_id ? t.shield.orderPrefix + " #" + entry.order_id : t.workspace.passRequest}
+          </h3>
+        </div>
+        {order && <p className="text-base font-semibold tabular-nums">{formatLari(order.total)}</p>}
+      </div>
+      {!!order?.items.length && (
+        <p className="mt-1 text-sm text-secondary break-words">
+          {order.items.map((item) => item.sku + " ×" + item.qty).join(", ")}
+        </p>
+      )}
+      {(showPassedRules || rule || entry.decision === "approval") && (
+        <ul className="my-3 flex flex-wrap gap-2 text-xs font-medium">
+          {(showPassedRules ? ruleOrder : [rule ?? "budget"]).map((name) => (
+            <li
+              key={name}
+              className={'rounded-md border border-line px-2 py-1 ' + (showPassedRules ? "text-approved" : entry.decision === "approval" ? "text-warning" : "text-danger")}
+            >
+              <span aria-hidden="true">{showPassedRules ? "✓" : entry.decision === "approval" ? "Ⅱ" : "×"} </span>
+              {t.workspace.rules[name]}
+              <span className="sr-only">: {showPassedRules ? t.workspace.rulePassed : entry.decision === "approval" ? t.workspace.ruleAwaiting : t.workspace.ruleFailed}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {problem && <p className="my-2 text-sm text-secondary">{problem.detail}</p>}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+        <StatusChip decision={entry.decision} />
+        <div className="flex flex-wrap gap-2">
+          {rule && entry.decision === "block" && (
+            <button type="button" onClick={onEditMandate} className="rounded-md border border-line-strong px-2 py-1 text-xs font-medium hover:bg-recess">
+              {t.workspace.editMandate}
+            </button>
+          )}
+          <button type="button" onClick={onInspect} className="rounded-md px-2 py-1 text-xs font-medium underline underline-offset-2 hover:bg-recess">
+            {t.workspace.inspector}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}

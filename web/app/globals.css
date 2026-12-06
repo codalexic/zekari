@@ -2,19 +2,128 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: FiraGO;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/FiraGO-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: FiraGO;
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/FiraGO-Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: FiraGO;
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/FiraGO-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/IBMPlexMono-Regular.ttf") format("truetype");
+}
+
 :root {
-  --color-paper: #f5f5ef;
-  --color-ink: #0c0d0b;
-  --color-lime: #e2ff4a;
-  --color-lime-strong: #a6ee00;
-  --color-danger: #e5484d;
-  --color-warning: #f5a524;
+  color-scheme: light;
+  --canvas: 243 242 238;
+  --surface: 250 249 247;
+  --recess: 233 231 226;
+  --line: 214 211 204;
+  --line-strong: 142 138 130;
+  --ink: 24 32 29;
+  --secondary: 74 82 78;
+  --muted: 101 107 103;
+  --inverse: 250 249 247;
+  --blush: 233 204 212;
+  --brand-ink: 24 32 29;
+  --approved: 19 106 90;
+  --approved-tint: 224 239 235;
+  --danger: 180 35 24;
+  --danger-tint: 251 231 228;
+  --on-danger: 255 255 255;
+  --warning: 138 83 0;
+  --warning-tint: 251 239 214;
+  --duration-fast: 120ms;
+  --duration-base: 240ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --canvas: 18 22 20;
+    --surface: 27 32 29;
+    --recess: 35 41 37;
+    --line: 47 54 50;
+    --line-strong: 107 115 110;
+    --ink: 236 234 229;
+    --secondary: 180 184 179;
+    --muted: 140 146 141;
+    --inverse: 18 22 20;
+    --approved: 95 194 174;
+    --approved-tint: 22 41 31;
+    --danger: 255 138 122;
+    --danger-tint: 51 26 23;
+    --on-danger: 18 22 20;
+    --warning: 242 184 75;
+    --warning-tint: 48 37 15;
+  }
 }
 
 @layer base {
-  html,
-  body {
-    background-color: var(--color-paper);
-    color: var(--color-ink);
+  html, body {
+    @apply bg-paper text-ink;
+  }
+
+  :lang(ka) {
+    letter-spacing: normal;
+  }
+
+  body:lang(ka) {
+    line-height: 1.55;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--ink));
+    outline-offset: 2px;
+  }
+
+  input, textarea, select {
+    accent-color: rgb(var(--ink));
+  }
+
+  input:not([type="checkbox"], [type="radio"]), textarea, select {
+    border-color: rgb(var(--line-strong));
+  }
+
+  ::selection {
+    color: rgb(var(--brand-ink));
+    background: rgb(var(--blush));
+  }
+}
+
+@layer components {
+  .agent-working {
+    background: radial-gradient(ellipse at 0 50%, rgb(var(--blush) / .28), transparent 78%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .agent-working {
+    background: none;
   }
 }

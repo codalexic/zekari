@@ -20,14 +20,14 @@ export function PlanChecklist({ steps, streaming }: { steps: PlanStep[]; streami
         <div className="flex items-center gap-2">
           <span
             className={`h-2 w-2 rounded-full ${
-              streaming && firstPendingIdx !== -1 ? "animate-pulse bg-lime-strong" : "bg-ink"
+              streaming && firstPendingIdx !== -1 ? "animate-pulse bg-approved" : "bg-ink"
             }`}
           />
-          <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-ink/80">
+          <h3 className="font-display text-xs font-semibold tracking-wider text-secondary">
             {t.plan.title}
           </h3>
         </div>
-        <span className="font-display text-xs font-semibold tabular-nums text-ink/60">
+        <span className="font-display text-xs font-semibold tabular-nums text-muted">
           {doneCount} / {steps.length}
         </span>
       </div>
@@ -40,19 +40,19 @@ export function PlanChecklist({ steps, streaming }: { steps: PlanStep[]; streami
               key={`${idx}-${step.label}`}
               className={`flex items-start gap-2 rounded-lg px-2 py-1 text-xs transition-colors ${
                 step.done
-                  ? "text-ink/55"
+                  ? "text-muted"
                   : isCurrent
-                    ? "bg-lime/35 font-medium text-ink"
-                    : "text-ink/80"
+                    ? "bg-recess/35 font-medium text-ink"
+                    : "text-secondary"
               }`}
             >
               <span
                 className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${
                   step.done
-                    ? "border-ink bg-ink text-lime"
+                    ? "border-ink bg-ink text-inverse"
                     : isCurrent
-                      ? "border-ink bg-lime text-ink"
-                      : "border-ink/25 bg-white text-ink/40"
+                      ? "border-ink bg-recess text-ink"
+                      : "border-ink/25 bg-surface text-muted"
                 }`}
               >
                 {step.done ? "✓" : idx + 1}
