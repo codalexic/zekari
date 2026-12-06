@@ -616,7 +616,7 @@ export function ZekariWorkspace() {
   const activeRail = ordersList.length > 0 ? ordersList[ordersList.length - 1].rail : null;
 
   return (
-    <div className="flex min-h-screen flex-col bg-paper text-ink">
+    <div className="flex min-h-screen flex-col bg-paper text-ink lg:h-screen lg:overflow-hidden">
       <TopBar
         activeRail={activeRail}
         ordersCount={ordersList.length}
@@ -627,9 +627,9 @@ export function ZekariWorkspace() {
         onToggleDemo={() => setDemoOpen((v) => !v)}
       />
 
-      <main className="mx-auto grid w-full max-w-[1640px] flex-1 grid-cols-1 gap-4 p-4 lg:h-[calc(100vh-57px)] lg:grid-cols-12 lg:overflow-hidden sm:p-5">
+      <main className="mx-auto grid w-full max-w-[1640px] min-h-0 flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-12 lg:grid-rows-1 lg:overflow-hidden sm:p-5">
         {/* Left column: Mandate + quick Orders list */}
-        <div className="flex flex-col gap-4 lg:col-span-3 lg:h-full lg:overflow-y-auto lg:pr-0.5">
+        <div className="flex flex-col gap-4 lg:col-span-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
           <section className="rounded-2xl border border-ink/15 bg-white p-4 shadow-sm">
             {mandateLoading ? (
               <div className="space-y-3">
@@ -712,7 +712,7 @@ export function ZekariWorkspace() {
         </div>
 
         {/* Middle column: Chat + Plan + ProductCards */}
-        <div className="lg:col-span-5 lg:h-full lg:overflow-hidden">
+        <div className="lg:col-span-5 lg:h-full lg:min-h-0 lg:overflow-hidden">
           <Chat
             turns={turns}
             plan={plan}
@@ -728,7 +728,7 @@ export function ZekariWorkspace() {
         </div>
 
         {/* Right column: ShieldFeed */}
-        <div className="lg:col-span-4 lg:h-full lg:overflow-hidden">
+        <div className="lg:col-span-4 lg:h-full lg:min-h-0 lg:overflow-hidden">
           <ShieldFeed
             entries={auditEntries}
             connectionState={streamState}
