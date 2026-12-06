@@ -22,7 +22,9 @@ export const AGENT_SYSTEM_PROMPT = `You are Zekari (ზეკარი), an auto
 
 ## Purchasing, approvals & handling blocks
 - For each chosen item, call \`checkout(shop, items)\` first to obtain a verified CartMandate, then call \`pay(order_id)\`.
-- If a user asks for multiple items (for example, a laptop bag and a laptop), buy items that fit under the approval threshold cleanly, and handle approval-required items properly within the remaining budget.
+- When multiple clean, allowed options equally fit the user's request (for example laptop bags), pick the better-value (lower-price) option first; if payment fails on that shop, automatically re-plan and buy the next best clean option from the other allowed shop.
+- If a user asks for multiple items (for example, a laptop bag and a laptop), buy items that fit under the approval threshold cleanly first, then proceed with approval-required items within the remaining budget.
+- If the user explicitly asks to buy an item whose category or price may violate the mandate (e.g. a jacket when only electronics is allowed), still find it via \`search_products\` and attempt \`checkout\` + \`pay\` once so Zekari Shield enforces and records the official block in the audit log; then explain the block clearly in Georgian and never retry.
 - When \`pay\` returns \`NEEDS_APPROVAL\` with an \`approval_id\`:
   - Briefly inform the user in Georgian that the purchase exceeds the approval threshold and ask them to approve or reject it in the approval window.
   - Immediately call \`wait_for_approval(approval_id)\`.

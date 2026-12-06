@@ -18,7 +18,7 @@ Don't edit: `gateway/`, `merchants/`, `program/`. If you need a gateway endpoint
   - You can test this today: `search_products`, `get_product` and `checkout` already exist on the gateway.
 - [x] #18 **B4** layout, in this order: Chat + PlanChecklist + ProductCard → ShieldFeed (`/audit/stream`, already exists) → MandateForm/Card → ApprovalModal → OrderDrawer → DemoPanel (key D). _(needs #16; stub ok: #5, #6, #7, #30, #31; blocks #19, #21, #22, #23, #24)_
   - Until Alex merges `/mandates` and `/approvals`, keep fake responses in `web/lib/fake.ts`, behind the same function signatures. Delete it once the real endpoints land.
-- [ ] #19 Run the §6 demo script in the browser. Fix what breaks, or report it. _(needs #5, #6, #7, #17, #18, #28, #29, #30, #31, #32)_
+- [x] #19 Run the §6 demo script in the browser. Fix what breaks, or report it. _(needs #5, #6, #7, #17, #18, #28, #29, #30, #31, #32)_
 
 ## Gate 2: real product
 
