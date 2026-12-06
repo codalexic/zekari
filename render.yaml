@@ -1,14 +1,15 @@
-# Render blueprint: gateway + shops as one free web service (see scripts/start-backend.sh).
-# The web UI goes on Vercel (root directory: web). Mock chain and mock TBC only: no real money.
+# Render blueprint: the whole demo (web + gateway + shops) as one free web service on one public URL.
+# scripts/start-render.sh: Next on $PORT, gateway and shops inside the container, browser → /gw → gateway.
+# Mock chain and mock TBC only: no real money.
 services:
   - type: web
     name: zekari-gateway
     runtime: node
     plan: free
-    # not corepack: the one in Node 22.13 can't verify npm's new signing keys
-    buildCommand: npx --yes pnpm@10.23.0 install --frozen-lockfile --filter "@zekari/gateway..." --filter "@zekari/merchants..."
-    startCommand: sh scripts/start-backend.sh
-    healthCheckPath: /health
+    # not corepack: the one in older Node 22 can't verify npm's new signing keys
+    buildCommand: npx --yes pnpm@10.23.0 install --frozen-lockfile && npx --yes pnpm@10.23.0 --filter @zekari/web build
+    startCommand: sh scripts/start-render.sh
+    healthCheckPath: /gw/health
     envVars:
       - key: NODE_VERSION
         value: "24.14.1" # 22.13 can't load @anchor-lang/core's named exports (BN) from ESM
@@ -22,5 +23,14 @@ services:
         value: "true"
       - key: AUTO_REFUND_CAP
         value: "200000"
-      - key: ANTHROPIC_API_KEY # classifier + vision; empty = rules only and the demo photo verdicts
+      # web: built into the client bundle, so they must be set at build time too
+      - key: NEXT_PUBLIC_GATEWAY_URL
+        value: /gw
+      - key: NEXT_PUBLIC_MOCK_CHAIN
+        value: "true"
+      - key: GATEWAY_PROXY
+        value: http://127.0.0.1:4000
+      - key: ANTHROPIC_API_KEY # agent, classifier, vision
+        sync: false
+      - key: GEMINI_API_KEY # optional: the agent's fallback model
         sync: false
