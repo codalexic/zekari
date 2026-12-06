@@ -7,6 +7,7 @@ import { mcpRoutes } from "./routes/mcp.js";
 import { mandateRoutes } from "./routes/mandates.js";
 import { webhookRoutes } from "./routes/webhooks.js";
 import { demoRoutes } from "./routes/demo.js";
+import { refundRoutes } from "./routes/refunds.js";
 import { approvalRoutes } from "./routes/approvals.js";
 
 const app = express();
@@ -29,6 +30,7 @@ app.use(mcpRoutes);
 app.use(mandateRoutes);
 app.use(webhookRoutes);
 app.use(demoRoutes);
+app.use(refundRoutes);
 app.use(approvalRoutes);
 
 app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
