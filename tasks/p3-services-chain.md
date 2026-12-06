@@ -18,7 +18,7 @@ Don't edit: `web/`, or Alex's gateway files (`chain/`, `state.ts`, `pay.ts`, `to
 
 These don't need Alex's code, so start here:
 - [x] #28 **D1** merchants: keep carts after checkout; `POST /ucp/orders/:id/confirm` checks `GATEWAY_URL/escrow/:id`; courier timers (`COURIER_AUTO`) + `POST /demo/courier/:id/:event`. _(stub ok: #6, #30; blocks #19, #37, #42)_
-- [ ] #29 **A5** `rails/tbc.ts`: `charge()` with decline-next, the bank **callback** to `/webhooks/tbc`, and `refund()` (PLAN A5). Merge `charge()` early, Alex calls it. _(blocks #6, #8, #19)_
+- [x] #29 **A5** `rails/tbc.ts`: `charge()` with decline-next, the bank **callback** to `/webhooks/tbc`, and `refund()` (PLAN A5). Merge `charge()` early, Alex calls it. _(blocks #6, #8, #19)_
 
 These need Alex's `Vault` + `state.ts` (A1/A2, first hour):
 - [ ] #30 **A7** `routes/webhooks.ts`: `GET /escrow/:order_id`, `POST /webhooks/courier` (delivered → `confirmDelivery` → refund window timer → `release`), `POST /webhooks/merchant`, `POST /webhooks/tbc`. _(needs #3; blocks #8, #18, #19, #28, #32, #40)_
