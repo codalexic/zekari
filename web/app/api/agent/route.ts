@@ -11,7 +11,7 @@ const MODEL = "claude-sonnet-5-5";
 const MAX_TOKENS = 16_000;
 const MAX_TOOL_CALLS = 15;
 const MAX_TURNS = 25;
-const LLM_TURN_TIMEOUT_MS = 90_000;
+const LLM_TURN_TIMEOUT_MS = Number(process.env.AGENT_LLM_TIMEOUT_MS || 90_000);
 const MCP_CONNECT_TIMEOUT_MS = 10_000;
 const MCP_TOOL_TIMEOUT_MS = 60_000; // wait_for_approval long-polls up to 45s
 
@@ -164,7 +164,13 @@ function formatErrorMessage(err: unknown): string {
   if (err instanceof Anthropic.RateLimitError) {
     return "Anthropic API-ის ლიმიტი დროებით გადატვირთულია. სცადეთ რამდენიმე წამში.";
   }
+  if (err instanceof Anthropic.APIConnectionError) {
+    return "Anthropic სერვერთან დაკავშირება ვერ მოხერხდა. შეამოწმეთ ინტერნეტ-კავშირი და სცადეთ თავიდან.";
+  }
   if (err instanceof Anthropic.APIError) {
+    if (err.status && err.status >= 500) {
+      return `Anthropic სერვერი დროებით გადატვირთულია (HTTP ${err.status}). სცადეთ რამდენიმე წამში.`;
+    }
     return `მოდელის შეცდომა (${err.status ?? "API"}): ${err.message}`;
   }
   if (err instanceof Error) {
@@ -237,10 +243,20 @@ export async function POST(request: Request) {
           return;
         }
 
-        const listed = await mcp.listTools(undefined, {
-          timeout: MCP_CONNECT_TIMEOUT_MS,
-          signal: request.signal,
-        });
+        let listed: Awaited<ReturnType<Client["listTools"]>>;
+        try {
+          listed = await mcp.listTools(undefined, {
+            timeout: MCP_CONNECT_TIMEOUT_MS,
+            signal: request.signal,
+          });
+        } catch (err) {
+          const detail = err instanceof Error ? err.message : String(err);
+          send({
+            type: "error",
+            message: `Zekari Shield-ის ინსტრუმენტების სიის მიღება ვერ მოხერხდა (${detail}). სცადეთ თავიდან.`,
+          });
+          return;
+        }
         const gatewayTools = listed.tools.map((t) =>
           toAnthropicTool({
             name: t.name,
@@ -293,6 +309,14 @@ export async function POST(request: Request) {
             send({
               type: "error",
               message: "აგენტმა ამ მოთხოვნის შესრულებაზე უარი თქვა. სცადეთ მოთხოვნის შეცვლა.",
+            });
+            return;
+          }
+
+          if (finalMessage.stop_reason === "pause_turn") {
+            send({
+              type: "error",
+              message: "აგენტის პასუხი შეჩერდა შუა ეტაპზე. გთხოვთ სცადოთ თავიდან.",
             });
             return;
           }

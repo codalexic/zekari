@@ -11,6 +11,7 @@ export type ChatToolCall = {
   name: string;
   input: unknown;
   result?: ToolResult;
+  cancelled?: boolean;
 };
 
 export type ChatTurn = {
@@ -21,6 +22,7 @@ export type ChatTurn = {
   products?: SafeProduct[];
   picks?: CartMandate[];
   error?: string;
+  stopped?: boolean;
 };
 
 const QUICK_PROMPTS = [
@@ -36,6 +38,7 @@ export function Chat({
   mandate,
   ordersById,
   onSend,
+  onRetryLast,
   onStop,
   onOpenOrder,
 }: {
@@ -46,6 +49,7 @@ export function Chat({
   mandate: Mandate | null;
   ordersById: Record<string, Order>;
   onSend: (text: string) => void;
+  onRetryLast?: () => void;
   onStop: () => void;
   onOpenOrder: (orderId: string) => void;
 }) {
@@ -123,7 +127,7 @@ export function Chat({
             </div>
           </div>
         ) : (
-          turns.map((turn) => {
+          turns.map((turn, turnIdx) => {
             if (turn.role === "user") {
               return (
                 <div key={turn.id} className="flex justify-end">
@@ -134,13 +138,37 @@ export function Chat({
               );
             }
 
+            const isLatestAssistant = turnIdx === turns.length - 1;
+            const isThinking =
+              streaming &&
+              isLatestAssistant &&
+              !turn.text &&
+              (turn.toolCalls?.length ?? 0) === 0 &&
+              !turn.error;
+
+            const blockedCalls = (turn.toolCalls ?? []).filter(
+              (tc): tc is ChatToolCall & { result: { ok: false; blocked: { code: keyof typeof BLOCK_EXPLANATIONS; reason: string } } } =>
+                Boolean(tc.result && !tc.result.ok),
+            );
+
             return (
               <div key={turn.id} className="space-y-2.5">
+                {isThinking && (
+                  <div className="inline-flex items-center gap-2 rounded-2xl rounded-tl-sm border border-ink/12 bg-paper/80 px-3.5 py-2.5 text-xs text-ink/70">
+                    <span className="flex gap-1">
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink [animation-delay:-0.2s]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink [animation-delay:-0.1s]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink" />
+                    </span>
+                    <span>აგენტი ფიქრობს და ამოწმებს მანდატს...</span>
+                  </div>
+                )}
+
                 {turn.toolCalls && turn.toolCalls.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {turn.toolCalls.map((tc) => {
                       const label = TOOL_LABELS[tc.name] || tc.name;
-                      const pending = !tc.result;
+                      const pending = !tc.result && !tc.cancelled;
                       const blocked = tc.result && !tc.result.ok ? tc.result.blocked : null;
                       const explained = blocked ? BLOCK_EXPLANATIONS[blocked.code] : null;
                       return (
@@ -148,31 +176,76 @@ export function Chat({
                           key={tc.id}
                           title={blocked ? `${blocked.code}: ${blocked.reason}` : tc.name}
                           className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-medium ${
-                            pending
-                              ? "border-ink/20 bg-paper text-ink"
-                              : blocked
-                                ? blocked.code === "NEEDS_APPROVAL"
-                                  ? "border-warning bg-warning/15 text-ink"
-                                  : "border-danger/40 bg-danger/10 text-danger"
-                                : "border-ink/15 bg-lime/35 text-ink"
+                            tc.cancelled
+                              ? "border-ink/20 bg-paper text-ink/50"
+                              : pending
+                                ? "border-ink/20 bg-paper text-ink"
+                                : blocked
+                                  ? blocked.code === "NEEDS_APPROVAL"
+                                    ? "border-warning bg-warning/15 text-ink"
+                                    : "border-danger/40 bg-danger/10 text-danger"
+                                  : "border-ink/15 bg-lime/35 text-ink"
                           }`}
                         >
                           <span
                             className={`h-1.5 w-1.5 rounded-full ${
-                              pending
-                                ? "animate-pulse bg-ink"
-                                : blocked
-                                  ? blocked.code === "NEEDS_APPROVAL"
-                                    ? "bg-warning"
-                                    : "bg-danger"
-                                  : "bg-lime-strong"
+                              tc.cancelled
+                                ? "bg-ink/35"
+                                : pending
+                                  ? "animate-pulse bg-ink"
+                                  : blocked
+                                    ? blocked.code === "NEEDS_APPROVAL"
+                                      ? "bg-warning"
+                                      : "bg-danger"
+                                    : "bg-lime-strong"
                             }`}
                           />
                           <span>{label}</span>
+                          {tc.cancelled && <span>· შეწყდა</span>}
                           {blocked && (
                             <span className="font-semibold">
                               · {explained ? explained.title : blocked.code}
                             </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {blockedCalls.length > 0 && (
+                  <div className="space-y-1.5">
+                    {blockedCalls.map((tc) => {
+                      const { code, reason } = tc.result.blocked;
+                      const explained = BLOCK_EXPLANATIONS[code];
+                      const isApproval = code === "NEEDS_APPROVAL";
+                      return (
+                        <div
+                          key={`notice-${tc.id}`}
+                          className={`rounded-xl border px-3 py-2 text-xs ${
+                            isApproval
+                              ? "border-warning bg-warning/15 text-ink"
+                              : "border-danger/35 bg-danger/[0.06] text-ink"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className={`font-display font-bold ${isApproval ? "text-ink" : "text-danger"}`}>
+                              {explained.title}
+                            </span>
+                            <span className="rounded bg-ink/10 px-1.5 py-0.5 font-mono text-[10px] text-ink/75">
+                              {code}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] leading-snug text-ink/75">
+                            {explained.detail}
+                          </p>
+                          {code === "PAYMENT_DECLINED" && (
+                            <p className="mt-1 text-[11px] font-medium text-ink/80">
+                              ბიუჯეტი ავტომატურად დაბრუნდა — აგენტი ალტერნატიულ მაღაზიას სცდის.
+                            </p>
+                          )}
+                          {reason && (
+                            <p className="mt-1 font-mono text-[10px] text-ink/50">{reason}</p>
                           )}
                         </div>
                       );
@@ -204,12 +277,30 @@ export function Chat({
                 {turn.text && (
                   <div className="rounded-2xl rounded-tl-sm border border-ink/12 bg-paper/75 px-3.5 py-3 text-sm leading-relaxed text-ink whitespace-pre-wrap">
                     {turn.text}
+                    {streaming && isLatestAssistant && (
+                      <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-ink align-middle" />
+                    )}
+                  </div>
+                )}
+
+                {turn.stopped && (
+                  <div className="rounded-xl border border-ink/15 bg-paper px-3 py-2 text-xs text-ink/65">
+                    პასუხი მომხმარებლის მიერ შეჩერდა.
                   </div>
                 )}
 
                 {turn.error && (
-                  <div className="rounded-xl border border-danger/40 bg-danger/10 px-3 py-2.5 text-xs font-medium text-danger">
-                    {turn.error}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2.5 text-xs font-medium text-danger">
+                    <span>{turn.error}</span>
+                    {onRetryLast && isLatestAssistant && !streaming && (
+                      <button
+                        type="button"
+                        onClick={onRetryLast}
+                        className="shrink-0 rounded-lg border border-danger/40 bg-white px-2.5 py-1 font-display text-[11px] font-bold text-danger transition hover:bg-danger hover:text-white"
+                      >
+                        ხელახლა ცდა
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -218,8 +309,17 @@ export function Chat({
         )}
 
         {error && (
-          <div className="rounded-xl border border-danger/40 bg-danger/10 px-3 py-2.5 text-xs font-medium text-danger">
-            {error}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2.5 text-xs font-medium text-danger">
+            <span>{error}</span>
+            {onRetryLast && !streaming && (
+              <button
+                type="button"
+                onClick={onRetryLast}
+                className="shrink-0 rounded-lg border border-danger/40 bg-white px-2.5 py-1 font-display text-[11px] font-bold text-danger transition hover:bg-danger hover:text-white"
+              >
+                ხელახლა ცდა
+              </button>
+            )}
           </div>
         )}
 

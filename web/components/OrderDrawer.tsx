@@ -99,6 +99,8 @@ export function OrderDrawer({
   const [now, setNow] = useState(() => Date.now());
   const [escrow, setEscrow] = useState<{ state: EscrowState; amount: number } | null>(null);
   const [escrowLoading, setEscrowLoading] = useState(false);
+  const [escrowError, setEscrowError] = useState<string | null>(null);
+  const [escrowNonce, setEscrowNonce] = useState(0);
 
   const [photo, setPhoto] = useState<SelectedPhoto | null>(null);
   const [photoLoading, setPhotoLoading] = useState(false);
@@ -128,16 +130,21 @@ export function OrderDrawer({
   useEffect(() => {
     if (!open || !selected) {
       setEscrow(null);
+      setEscrowError(null);
       return;
     }
     let cancelled = false;
     setEscrowLoading(true);
+    setEscrowError(null);
     getEscrow(selected.order_id)
       .then((res) => {
         if (!cancelled) setEscrow(res);
       })
-      .catch(() => {
-        if (!cancelled) setEscrow(null);
+      .catch((err) => {
+        if (!cancelled) {
+          setEscrow(null);
+          setEscrowError(err instanceof Error ? err.message : "ესქროუს სტატუსის მიღება ვერ მოხერხდა");
+        }
       })
       .finally(() => {
         if (!cancelled) setEscrowLoading(false);
@@ -145,7 +152,7 @@ export function OrderDrawer({
     return () => {
       cancelled = true;
     };
-  }, [open, selected?.order_id, selected?.status]);
+  }, [open, selected?.order_id, selected?.status, escrowNonce]);
 
   if (!open) return null;
 
@@ -361,7 +368,7 @@ export function OrderDrawer({
                   <span className="text-ink/55">
                     ესქროუ:{" "}
                     <strong className="font-mono text-ink">
-                      {escrowLoading ? "..." : escrow ? escrow.state : "—"}
+                      {escrowLoading ? "იტვირთება..." : escrow ? escrow.state : "—"}
                     </strong>
                   </span>
                   {selected.tx &&
@@ -380,6 +387,30 @@ export function OrderDrawer({
                       </span>
                     ))}
                 </div>
+
+                {selected.payment_mandate && (
+                  <div className="mt-2 flex items-center justify-between rounded-lg bg-paper px-2.5 py-1.5 text-[11px] text-ink/75">
+                    <span>PaymentMandate</span>
+                    <span className="font-semibold text-ink">
+                      {selected.payment_mandate.human_approved
+                        ? "მფლობელის თანხმობით"
+                        : "აგენტის ავტო-გადახდა"}
+                    </span>
+                  </div>
+                )}
+
+                {escrowError && (
+                  <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-danger/35 bg-danger/10 px-2.5 py-1.5 text-[11px] text-danger">
+                    <span>{escrowError}</span>
+                    <button
+                      type="button"
+                      onClick={() => setEscrowNonce((n) => n + 1)}
+                      className="shrink-0 rounded border border-danger/40 bg-white px-2 py-0.5 font-semibold text-danger hover:bg-danger hover:text-white"
+                    >
+                      თავიდან
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="rounded-2xl border border-ink/15 bg-white p-4">

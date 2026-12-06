@@ -221,6 +221,7 @@ export async function streamAgent(
   const reader = res.body.getReader();
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
+  let sawTerminal = false;
 
   try {
     while (true) {
@@ -240,11 +241,21 @@ export async function streamAgent(
         const raw = dataLines.join("\n");
         try {
           const event = JSON.parse(raw) as ClientAgentEvent;
+          if (event.type === "done" || event.type === "error") {
+            sawTerminal = true;
+          }
           onEvent(event);
         } catch {
           // ignore malformed SSE chunk
         }
       }
+    }
+
+    if (!sawTerminal && !signal?.aborted) {
+      onEvent({
+        type: "error",
+        message: "აგენტის კავშირი მოულოდნელად გაწყდა. გთხოვთ სცადოთ თავიდან.",
+      });
     }
   } finally {
     reader.releaseLock();
