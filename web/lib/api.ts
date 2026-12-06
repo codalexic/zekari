@@ -5,6 +5,8 @@ import {
   type EscrowState,
   type Mandate,
   type MandateParams,
+  type OrderStatus,
+  type RefundVerdict,
   type ToolResult,
 } from "@zekari/shared";
 
@@ -118,10 +120,29 @@ export function getEscrow(orderId: string): Promise<{ state: EscrowState; amount
   );
 }
 
-export function requestManualRefund(orderId: string): Promise<{ order_id: string; status: string; tx?: string }> {
-  return gatewayFetch<{ order_id: string; status: string; tx?: string }>("/refunds", {
+export type RefundResponse = {
+  order_id: string;
+  status: OrderStatus;
+  tx?: string;
+  verdict?: RefundVerdict;
+};
+
+export function requestManualRefund(orderId: string): Promise<RefundResponse> {
+  return gatewayFetch<RefundResponse>("/refunds", {
     method: "POST",
     body: JSON.stringify({ order_id: orderId, manual: true }),
+  });
+}
+
+export function requestPhotoRefund(input: {
+  order_id: string;
+  photo_base64: string;
+  media_type: "image/jpeg" | "image/png" | "image/webp";
+}): Promise<RefundResponse> {
+  return gatewayFetch<RefundResponse>("/refunds", {
+    method: "POST",
+    body: JSON.stringify(input),
+    signal: AbortSignal.timeout(30_000),
   });
 }
 
