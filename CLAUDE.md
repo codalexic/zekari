@@ -46,14 +46,22 @@ Hackathon project: a Georgian shopping agent whose spending is capped by a Solan
 
 1. **Sync:** `git checkout main && git pull`, then `pnpm i` if `pnpm-lock.yaml` changed.
 2. **Look around (1 minute):** `gh issue list --label needs --label <you> --state open` (requests for you, these come first), `gh issue list --milestone "<current gate>" --state open`, `gh pr list`. Your current gate is the lowest gate that still has your open issues.
-3. **Pick:** the first unchecked `#N` line in your task file whose issue is open, unless a `needs` issue for you is open (do that first). Comment on the issue: `started by <you>'s agent`.
+3. **Pick:** the first unchecked `#N` line in your task file whose issue is open, unless a `needs` issue for you is open (do that first).
+   - **Check its prerequisites first.** Each task line ends with `_(needs #A, #B; stub ok: #C; blocks …)_`, and the issue has a "Dependencies" section. For every `needs` issue run `gh issue view <A> --json state,title,labels`. Closed = merged, fine. `stub ok` issues never block you: stub them on your side.
+   - **If a `needs` issue is still open, don't start this task.** Tell your human, in Georgian, who has to finish what, for example:
+     > ამ დავალებას (#30 webhooks) ჯერ ვერ დავიწყებ: Alex-მა ჯერ #3 (vault + state) უნდა დაასრულოს და დაამერჯოს. უთხარი, რომ ჯერ ეს გააკეთოს და მერე დავიწყებ.
+
+     The owner is the issue's label (`alex` = Alex, `gigi` = Gigi, `khatia` = Khatia). Also comment on the blocking issue: `<you>'s #30 is waiting for this`, so its owner sees it on GitHub.
+   - Then take the next task in your file whose `needs` are all closed. If none is free, say so to your human and wait.
+   - Once you start a task, comment on its issue: `started by <you>'s agent`.
 4. **Branch:** `git checkout -b <you>/<N>-<short-name>` (e.g. `alex/6-pay-tool`).
 5. **Build** only inside your own files (task file "Files you own"). If you need something from a teammate that isn't merged yet, put a small stub on your side, open a `needs` issue for them, and keep going.
 6. **Check:** `pnpm typecheck`; run what you built (`pnpm dev`, curl it, `pnpm smoke` once it exists). Tick the box in your task file.
 7. **Ship:** commit (short, lowercase, like the history), `git fetch && git rebase origin/main`, `pnpm typecheck` again, `git push -u origin HEAD`, then `gh pr create` with title in commit style and body: `Closes #N`, what changed, how you tested it.
 8. **Merge:** wait for CI (`gh pr checks --watch`). Green → `gh pr merge --squash --delete-branch`. Red → fix and push again.
    - **Don't merge yourself, ask your human**, if the PR changes `packages/shared`, root config (`package.json`, `pnpm-workspace.yaml`, `.github/`, `CLAUDE.md`, `PLAN.md`), or another owner's files.
-9. Go back to 1. When your gate is done, say so to your human in one line and move to the next gate.
+9. **Unblock others:** if your merged issue appears under `blocks` for a teammate, tell your human in one line (e.g. "#3 merged, Khatia can start #30–#32") so they can pass it on.
+10. Go back to 1. When your gate is done, say so to your human in one line and move to the next gate.
 
 Stop and ask your human only for: a change to shared contracts, a decision the plan doesn't cover, something destructive, or a blocker you can't stub around.
 
