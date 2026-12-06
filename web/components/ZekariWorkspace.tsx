@@ -16,7 +16,6 @@ import {
   GATEWAY_URL,
   getCurrentMandate,
   getPendingApprovals,
-  MOCK_CHAIN,
   revokeMandate,
   streamAgent,
   verifyAudit,
@@ -32,6 +31,7 @@ import { MandateForm } from "./MandateForm";
 import { OrderDrawer } from "./OrderDrawer";
 import type { PlanStep } from "./PlanChecklist";
 import { ShieldFeed } from "./ShieldFeed";
+import { TopBar } from "./TopBar";
 
 function isProductArray(v: unknown): v is SafeProduct[] {
   return (
@@ -105,6 +105,7 @@ export function ZekariWorkspace() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
+  const [walletAddress, setWalletAddress] = useState<string | null>(null);
   const [demoSettings, setDemoSettings] = useState<DemoSettings>({
     shield: true,
     declineNextTbc: false,
@@ -585,60 +586,19 @@ export function ZekariWorkspace() {
 
   const ordersList = Object.values(ordersById);
   const activeApproval = pendingApprovals[0] ?? null;
+  const activeRail = ordersList.length > 0 ? ordersList[ordersList.length - 1].rail : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-paper text-ink">
-      <header className="sticky top-0 z-30 border-b border-ink/15 bg-paper/95 px-4 py-2.5 backdrop-blur-sm sm:px-6">
-        <div className="mx-auto flex max-w-[1640px] flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-ink font-display text-sm font-bold text-lime">
-              Z
-            </span>
-            <div>
-              <h1 className="font-display text-base font-bold leading-none tracking-tight text-ink">
-                Zekari
-              </h1>
-              <p className="mt-0.5 text-[11px] text-ink/60">
-                სავაჭრო აგენტი · Zekari Shield
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full border border-ink/15 bg-lime px-2.5 py-1 font-display text-[11px] font-bold text-ink">
-              {MOCK_CHAIN ? "MOCK CHAIN" : "SOLANA DEVNET"}
-            </span>
-            <span className="hidden rounded-full border border-ink/15 bg-white px-2.5 py-1 text-[11px] font-medium text-ink/75 md:inline">
-              Solana Escrow + TBC Rail
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-ink/20 bg-white px-3 py-1 text-[11px] font-semibold text-ink transition hover:border-ink hover:bg-lime/40"
-            >
-              <span>შეკვეთები</span>
-              <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 font-mono text-[10px] font-bold text-lime">
-                {ordersList.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setDemoOpen((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
-                demoOpen
-                  ? "border-ink bg-ink text-lime"
-                  : "border-ink/20 bg-white text-ink/80 hover:border-ink"
-              }`}
-              title="დააჭირე D კლავიშს"
-            >
-              <kbd className="rounded bg-ink/10 px-1 font-mono text-[10px] font-bold">D</kbd>
-              <span>დემო</span>
-            </button>
-          </div>
-        </div>
-      </header>
+      <TopBar
+        activeRail={activeRail}
+        ordersCount={ordersList.length}
+        demoOpen={demoOpen}
+        walletAddress={walletAddress}
+        onWalletChange={setWalletAddress}
+        onOpenOrders={() => setDrawerOpen(true)}
+        onToggleDemo={() => setDemoOpen((v) => !v)}
+      />
 
       <main className="mx-auto grid w-full max-w-[1640px] flex-1 grid-cols-1 gap-4 p-4 lg:h-[calc(100vh-57px)] lg:grid-cols-12 lg:overflow-hidden sm:p-5">
         {/* Left column: Mandate + quick Orders list */}
